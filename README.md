@@ -226,5 +226,5 @@ See [LICENSE](LICENSE).
 
 - **Dependencies:** Windows, .NET Framework 4.8 compiler/build tools, and Inno Setup 6 for the installer. No external API key or NuGet restore is needed to compile GIDE; llama.cpp and models are downloaded by the app at runtime.
 - **Version:** update the `VERSION` value in `build.cmd`.
-- **Build:** run `build.cmd` from the repository root (Actions uses `build.cmd < nul` to make it non-interactive); the installer is written beneath `releases\<version>`.
+- **Build:** run `build.cmd < nul` from Command Prompt at the repository root to answer its interactive prompt; the installer is written beneath `releases\<version>`.
 - **Publish manually:** authenticate `gh` with `gh auth login`, then run `gh release create v<VERSION> <path-to-GIDE-installer.exe> --title "GIDE <VERSION>" --generate-notes`; alternatively create the tag/release in GitHub and upload the installer. Pushing code does not build or publish a release.
