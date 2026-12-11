@@ -1,5 +1,7 @@
-# GIDE v1.0.0
+﻿# GIDE v1.0.0
 **Gorstak's IDE** - a free, fully local AI coding assistant for Windows, built on .NET 4.8.
+
+**Owner:** Gorstaks · [Homepage](https://gorstak.eu) · [Contact](mailto:znastidobrostoje@gmail.com) · [GitHub](https://github.com/Gorstaks/GIDE)
 
 GIDE runs entirely on your machine using [llama.cpp](https://github.com/ggml-org/llama.cpp) and Qwen3 models. No cloud, no API keys, no usage limits. Point it at a project folder, describe what you want, and it writes code directly into your files.
 
@@ -46,7 +48,7 @@ GIDE runs entirely on your machine using [llama.cpp](https://github.com/ggml-org
 ## Installation
 
 ### Option A - Installer (recommended)
-Download `GIDE-Setup-1.0.0.exe` from the [releases page](https://github.com/CroatiaSecurity/GIDE/releases) and run it.
+Download `GIDE-Setup-1.0.0.exe` from the [releases page](https://github.com/Gorstaks/GIDE/releases) and run it.
 
 The installer:
 - Installs GIDE to `Program Files\GIDE`
@@ -56,7 +58,7 @@ The installer:
 
 ### Option B - Build from source
 ```
-git clone https://github.com/CroatiaSecurity/GIDE
+git clone https://github.com/Gorstaks/GIDE
 cd GIDE
 build.cmd
 ```
@@ -219,3 +221,10 @@ Output: `releases\1.0.0\GIDE-Setup-1.0.0.exe`
 ## License
 
 See [LICENSE](LICENSE).
+
+## Release and build dependencies
+
+- **Dependencies:** Windows, .NET Framework 4.8 compiler/build tools, and Inno Setup 6 for the installer. No external API key or NuGet restore is needed to compile GIDE; llama.cpp and models are downloaded by the app at runtime.
+- **Version:** update the `VERSION` value in `build.cmd`.
+- **Build:** run `build.cmd` from the repository root (Actions uses `build.cmd < nul` to make it non-interactive); the installer is written beneath `releases\<version>`.
+- **Publish manually:** authenticate `gh` with `gh auth login`, then run `gh release create v<VERSION> <path-to-GIDE-installer.exe> --title "GIDE <VERSION>" --generate-notes`; alternatively create the tag/release in GitHub and upload the installer. Pushing code does not build or publish a release.
