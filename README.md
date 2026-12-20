@@ -1,4 +1,4 @@
-﻿# GIDE v1.0.0
+# GIDE v1.0.0
 **Gorstak's IDE** - a free, fully local AI coding assistant for Windows, built on .NET 4.8.
 
 **Owner:** Gorstaks · [Homepage](https://gorstak.eu) · [Contact](mailto:znastidobrostoje@gmail.com) · [GitHub](https://github.com/Gorstaks/GIDE)
@@ -228,3 +228,7 @@ See [LICENSE](LICENSE).
 - **Version:** update the `VERSION` value in `build.cmd`.
 - **Build:** run `build.cmd < nul` from Command Prompt at the repository root to answer its interactive prompt; the installer is written beneath `releases\<version>`.
 - **Publish manually:** authenticate `gh` with `gh auth login`, then run `gh release create v<VERSION> <path-to-GIDE-installer.exe> --title "GIDE <VERSION>" --generate-notes`; alternatively create the tag/release in GitHub and upload the installer. Pushing code does not build or publish a release.
+
+## Code signing policy
+
+See the [project license](LICENSE). See the [Code signing policy](SIGNING.md) for the proposed signing process, privacy information and removal instructions. No application has been submitted by this workflow. Existing downloads have not been signed through this workflow.

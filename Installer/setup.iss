@@ -4,13 +4,16 @@
 #define MyAppName "GIDE"
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "Gorstak"
-#define MyAppURL "https://github.com/CroatiaSecurity/GIDE"
+#define MyAppURL "https://github.com/Gorstaks/GIDE"
 #define MyAppExeName "GIDE.exe"
 
 [Setup]
 AppId={{8A3F2B71-C4D5-4E6F-A7B8-9C0D1E2F3A4B}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoProductName={#MyAppName}
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoProductVersion={#MyAppVersion}.0
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 DefaultDirName={autopf}\GIDE

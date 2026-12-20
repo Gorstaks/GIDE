@@ -3,6 +3,9 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyProduct("GIDE")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+
 namespace GIDE
 {
     class Program
