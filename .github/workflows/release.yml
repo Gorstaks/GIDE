@@ -60,6 +60,9 @@ jobs:
         run: |
           $files = @(Get-ChildItem releases\*\*.exe -File | ForEach-Object FullName)
           if ($files.Count -eq 0) { throw 'No release files produced' }
+          $sumsPath = Join-Path (Get-Location) 'SHA256SUMS.txt'
+          [IO.File]::WriteAllLines($sumsPath, ($files | ForEach-Object { ((Get-FileHash -Path $_ -Algorithm SHA256).Hash.ToLower()) + '  ' + (Split-Path $_ -Leaf) }))
+          $files += $sumsPath
           gh release create "v${{ steps.ver.outputs.version }}" @files `
             --title "GIDE ${{ steps.ver.outputs.version }}" `
             --target ${{ github.sha }} `
