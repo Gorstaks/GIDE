@@ -57,7 +57,21 @@ The installer:
 - Adds "Run GIDE here" to the folder right-click context menu
 - Creates Start Menu and optional desktop shortcuts
 
-### Option B - Build from source
+### Option B - Package manager
+
+Install with Scoop instead of running the installer.
+
+```powershell
+# Scoop
+scoop bucket add gorstaks https://github.com/Gorstaks/scoop-bucket
+scoop install gorstaks/gide
+```
+
+Scoop unpacks the program without running setup, so the folder right-click entry is not added.
+
+Update with `scoop update gorstaks/gide`.
+
+### Option C - Build from source
 ```
 git clone https://github.com/Gorstaks/GIDE
 cd GIDE
