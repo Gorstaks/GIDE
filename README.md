@@ -1,16 +1,17 @@
-# GIDE v1.0.0
-**Gorstak's IDE** - a free, fully local AI coding assistant for Windows, built on .NET 4.8.
+# GIDE
 
-**Owner:** Gorstaks · [Homepage](https://gorstak.eu) · [Contact](mailto:znastidobrostoje@gmail.com) · [GitHub](https://github.com/Gorstaks/GIDE)
+GIDE runs a coding assistant on your Windows PC with [llama.cpp](https://github.com/ggml-org/llama.cpp) and a local model. It can write into the project folder you select.
 
-GIDE runs entirely on your machine using [llama.cpp](https://github.com/ggml-org/llama.cpp) and Qwen3 models. No cloud, no API keys, no usage limits. Point it at a project folder, describe what you want, and it writes code directly into your files.
+**Commit or back up your work before you let it edit files.** Generated changes can remove working code, introduce errors or run unwanted commands. Inspect the diff and run your tests before accepting changes.
 
----
+Model inference happens locally. The initial runtime and model downloads require network access, and any tools you run have their own permissions. Model size, available memory and GPU support determine speed.
+
+[Installation](#installation) · [First launch](#first-launch) · [Tool reference](#tool-reference) · [Data and privacy](#data--privacy)
 
 ## Features
 
-- **100% local** - no API keys, no internet required after setup, no data leaves your machine.
-- **Auto-downloads llama.cpp** - always fetches the latest release from GitHub automatically.
+- **Local inference** runs on your PC. Setup downloads dependencies and models. Review network access before opening sensitive projects.
+- **Auto-downloads llama.cpp** - requests the latest release from GitHub automatically.
 - **GPU acceleration** - CUDA (NVIDIA), Vulkan (AMD/Intel), or CPU-only - detected and configured automatically.
 - **Qwen3 model support** - choose from 4B, 8B, 14B, or 30B A3B models depending on your hardware.
 - **Hardware-aware** - detects RAM, CPU cores, and GPU (NVIDIA/AMD/Intel) to pick the optimal model and backend.
@@ -77,7 +78,7 @@ On first launch GIDE will automatically:
 4. Prompt you to select and download a Qwen3 model
 5. Start the local inference server and begin responding
 
-Progress is shown in the status bar throughout. This is a one-time setup - subsequent launches start instantly with no internet needed.
+Progress is shown in the status bar throughout. Later launches can reuse downloaded files.
 
 ---
 
@@ -227,8 +228,14 @@ See [LICENSE](LICENSE).
 - **Dependencies:** Windows, .NET Framework 4.8 compiler/build tools, and Inno Setup 6 for the installer. No external API key or NuGet restore is needed to compile GIDE; llama.cpp and models are downloaded by the app at runtime.
 - **Version:** update the `VERSION` value in `build.cmd`.
 - **Build:** run `build.cmd < nul` from Command Prompt at the repository root to answer its interactive prompt; the installer is written beneath `releases\<version>`.
-- **Publish manually:** authenticate `gh` with `gh auth login`, then run `gh release create v<VERSION> <path-to-GIDE-installer.exe> --title "GIDE <VERSION>" --generate-notes`; alternatively create the tag/release in GitHub and upload the installer. Pushing code does not build or publish a release.
+- **Publish manually:** authenticate `gh` with `gh auth login`, then run `gh release create v<VERSION> <path-to-GIDE-installer.exe> --title "GIDE <VERSION>" --generate-notes`; alternatively create the tag/release in GitHub and upload the installer. Check workflow triggers before publishing manually.
 
 ## Code signing policy
 
 See the [project license](LICENSE). See the [Code signing policy](SIGNING.md) for the proposed signing process, privacy information and removal instructions. No application has been submitted by this workflow. Existing downloads have not been signed through this workflow.
+
+## Legal disclaimer
+
+Review generated code and commands before running them. Suggestions can contain errors, expose secrets or change files unexpectedly. Keep work under version control and check third-party license obligations.
+
+This project is provided as is. To the extent permitted by law, the authors and contributors disclaim warranties and liability for harm arising from its use. This notice does not change any applicable license or limit rights that the law protects.
