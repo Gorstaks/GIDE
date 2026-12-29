@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -26,9 +26,11 @@ namespace GIDE
 
         RichTextBox ConsoleBox()
         {
-            return new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, WordWrap = false,
-                BorderStyle = BorderStyle.None, DetectUrls = false, BackColor = Color.FromArgb(19,21,27),
+            var box = new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, WordWrap = false,
+                BorderStyle = BorderStyle.None, DetectUrls = false, BackColor = Theme.BgDeep,
                 ForeColor = Theme.Text, Font = new Font("Consolas",10) };
+            Theme.DarkScroll(box);
+            return box;
         }
 
         void BuildDrawer(Control parent)

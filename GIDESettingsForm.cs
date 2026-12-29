@@ -95,6 +95,7 @@ namespace GIDE
                 Font = Theme.Font(8.5f, FontStyle.Bold), BackColor = Theme.BgDeep, TextAlign = ContentAlignment.BottomLeft,
                 Padding = new Padding(0, 0, 0, s(6)) };
             modelList = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.BgDeep, Padding = new Padding(0, s(4), s(4), 0) };
+            Theme.DarkScroll(modelList);
 
             var footer = new Panel { Dock = DockStyle.Bottom, Height = s(96), BackColor = Theme.BgDeep };
             statusLabel = new Label { Text = "Select a model.", ForeColor = Theme.TextDim, BackColor = Theme.BgDeep,

@@ -109,9 +109,9 @@ namespace GIDE
             {
                 if (Primary && Enabled)
                 {
-                    using (var fill = new LinearGradientBrush(r, Paint2.Mix(Theme.Accent, Theme.AccentHi, hover), Paint2.Mix(Theme.AccentLo, Theme.Accent, hover), 0f))
-                        g.FillPath(fill, path);
-                    ink = Theme.BgStatus;
+                    using (var fill = Theme.Gradient(r)) g.FillPath(fill, path);
+                    if (hover > 0) using (var light = new SolidBrush(Color.FromArgb((int)(45 * hover), Color.White))) g.FillPath(light, path);
+                    ink = Color.White;
                 }
                 else
                 {

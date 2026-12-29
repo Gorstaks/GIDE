@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Linq;
@@ -207,7 +207,8 @@ namespace GIDE
             var box = doc.Editor = new RichTextBox { Dock = DockStyle.Fill, WordWrap = false,
                 AcceptsTab = true, DetectUrls = false, HideSelection = false, BorderStyle = BorderStyle.None,
                 Font = new Font("Consolas", 11.5f), BackColor = surface.BackColor,
-                ForeColor = Color.FromArgb(220, 227, 240), Text = content };
+                ForeColor = Theme.Text, Text = content };
+            Theme.DarkScroll(box);
             box.ClearUndo();
             BindCodeEditor(doc);
             doc.Tab = new ToolStripButton { ForeColor = Theme.Text, AutoToolTip = false, Padding=new Padding(10,0,10,0) };
@@ -399,9 +400,11 @@ namespace GIDE
         {
             using (var dialog = new Form { Width=760,Height=510,BackColor=Theme.BgMid,Padding=new Padding(14),
                 StartPosition=FormStartPosition.CenterParent,Text=content ? "Search in files" : "Quick open" }) {
+                DarkFrame.Apply(dialog);
                 var input = new TextBox { Dock=DockStyle.Top,Font=Theme.Font(13),ForeColor=Theme.Text,BackColor=Theme.BgPanel };
                 var hits = new ListBox { Dock=DockStyle.Fill,Font=Theme.Font(11),BorderStyle=BorderStyle.None,
                     BackColor=Theme.BgDeep,ForeColor=Theme.Text,HorizontalScrollbar=true,IntegralHeight=false };
+                Theme.DarkScroll(hits);
                 dialog.Controls.Add(hits);
                 dialog.Controls.Add(input);
                 System.Threading.CancellationTokenSource request = null;

@@ -1,4 +1,4 @@
-# GIDE 1.1.1
+# GIDE 1.1.2
 
 GIDE runs a coding assistant on your Windows PC with [llama.cpp](https://github.com/ggml-org/llama.cpp) and a local model. It can write into the project folder you select.
 
@@ -221,6 +221,14 @@ Output: `releases\1.0.0\GIDE-Setup-1.0.0.exe`
 ---
 
 ## Changelog
+
+### v1.1.2
+- **Fixed garbled buttons**: buttons drew on top of each other's text and icons because they never cleared the shared drawing buffer.
+- **DriversGet look**: navy surfaces instead of black, purple-to-cyan accents, gradient primary buttons, a purple night scene on the Welcome page and glowing orbs that drift behind it.
+- **Animations**: buttons fade on hover, the active rail item grows a gradient bar, and stars twinkle on the Welcome card. Animations pause while the page is hidden or the window is minimized.
+- **Consistent colors**: removed the Mica backdrop from the main window. It blended the desktop into dark areas, so panels showed in mismatched shades.
+- **Dark scrollbars and dialogs**: Explorer, editors, chat, search and the Review changes, Quick Open and report windows use dark scrollbars and title bars. Review changes has a gradient Apply button.
+- **Fewer repaints**: rounded panels no longer reset their clipping region on every paint.
 
 ### v1.1.1
 - **New look**: a borderless three-pane window with a custom title bar, an icon rail (Explorer, Search, Git, Run, Terminal), file tabs, a Welcome page and an Assistant panel with a model picker.

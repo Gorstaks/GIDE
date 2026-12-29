@@ -30,37 +30,77 @@ namespace GIDE
         internal bool Primary;
         internal Func<bool> Active;
         bool hot;
+        float glow, mark;                       // hover fade and active-bar growth, 0..1
+        readonly Timer motion=new Timer {Interval=15};
 
         internal InkButton()
         {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);
             FlatStyle=FlatStyle.Flat;
             FlatAppearance.BorderSize=0;
             Cursor=Cursors.Hand;
-            DoubleBuffered=true;
             Font=Theme.Font(9.75f);
             TabStop=true;
+            motion.Tick+=delegate {
+                bool selected=Active!=null && Active();
+                float g2=hot&&Enabled?1:0, m2=selected?1:0;
+                glow+=(g2-glow)*.22f; mark+=(m2-mark)*.2f;
+                if (Math.Abs(g2-glow)<.02f && Math.Abs(m2-mark)<.02f) { glow=g2; mark=m2; motion.Stop(); }
+                Invalidate();
+            };
         }
-        protected override void OnMouseEnter(EventArgs e) { hot=true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hot=false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void Dispose(bool disposing) { if (disposing) motion.Dispose(); base.Dispose(disposing); }
+        protected override void OnMouseEnter(EventArgs e) { hot=true; motion.Start(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hot=false; motion.Start(); base.OnMouseLeave(e); }
+        protected override void OnInvalidated(InvalidateEventArgs e)
+        {
+            base.OnInvalidated(e);
+            // Active state is polled; start the animation when it changes.
+            float m2=Active!=null && Active()?1:0;
+            if (Math.Abs(m2-mark)>.02f && !motion.Enabled) motion.Start();
+        }
+
+        static Color Mix(Color a,Color b,float t)
+        {
+            t=Math.Max(0,Math.Min(1,t));
+            return Color.FromArgb((int)(a.R+(b.R-a.R)*t),(int)(a.G+(b.G-a.G)*t),(int)(a.B+(b.B-a.B)*t));
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g=e.Graphics;
+            // The double buffer is shared by every control of the same size. Without this clear,
+            // each button drew on top of the previous one's text and icon.
+            Color under=BackColor==Color.Transparent && Parent!=null ? Parent.BackColor : BackColor;
+            g.Clear(under);
             g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.PixelOffsetMode=PixelOffsetMode.HighQuality;
             bool selected=Active!=null && Active();
             bool iconOnly=String.IsNullOrEmpty(Text);
             int pad=iconOnly?5:1;
-            var bounds=new Rectangle(pad,3,Width-pad*2,Height-6);
+            var bounds=new Rectangle(pad,3,Width-pad*2-1,Height-7);
             if (bounds.Width<=0 || bounds.Height<=0) return;
-            if (hot || Primary || selected || (Focused && ShowFocusCues) || KeyHint=="Ctrl P") {
-                using (var path=RoundedDraw.Path(bounds,6))
-                using (var brush=new SolidBrush(Primary?(hot?Theme.AccentHi:Theme.Accent):
-                    IconName=="exit"?Color.FromArgb(188,63,73):selected || !hot?Theme.BgPanel:Theme.BgPanelHi))
-                {
-                    g.FillPath(brush,path);
-                    if (KeyHint=="Ctrl P") using (var edge=new Pen(hot?Theme.Accent:Theme.BorderSoft)) g.DrawPath(edge,path);
+            bool search=KeyHint=="Ctrl P";
+            using (var path=RoundedDraw.Path(bounds,iconOnly?8:9)) {
+                if (Primary && Enabled) {
+                    using (var brush=Theme.Gradient(bounds)) g.FillPath(brush,path);
+                    if (glow>0) using (var light=new SolidBrush(Color.FromArgb((int)(45*glow),Color.White))) g.FillPath(light,path);
+                } else if (IconName=="exit" && glow>0) {
+                    using (var brush=new SolidBrush(Color.FromArgb((int)(220*glow),214,64,84))) g.FillPath(brush,path);
+                } else if (search || glow>0 || mark>0 || (Focused && ShowFocusCues)) {
+                    Color fill=search?Mix(Theme.BgInput,Theme.BgPanel,glow):Mix(under,Theme.BgPanelHi,Math.Max(glow,mark*.8f));
+                    using (var brush=new SolidBrush(fill)) g.FillPath(brush,path);
+                    if (search) using (var edge=new Pen(Mix(Theme.BorderSoft,Theme.Accent,glow))) g.DrawPath(edge,path);
                 }
             }
-            Color color=Primary?Theme.BgMid:selected?Theme.Accent:hot?Theme.Text:Ink;
+            // Active rail item: gradient bar that grows from the middle.
+            if (iconOnly && mark>0 && Dock==DockStyle.Top) {
+                int h=(int)((Height-18)*mark);
+                if (h>1) using (var bar=new LinearGradientBrush(new Rectangle(0,9,3,Height-18),Theme.AccentLo,Theme.AccentHi,90f))
+                    g.FillRectangle(bar,0,(Height-h)/2,3,h);
+            }
+            Color color=Primary&&Enabled?Color.White:IconName=="exit"&&glow>.5f?Color.White:
+                Mix(selected?Theme.Accent:Ink,selected?Theme.AccentHi:Theme.Text,glow);
             if (!Enabled) color=Theme.TextFaint;
             int x=iconOnly?(Width-20)/2:9;
             if (IconName!=null) Glyph(g,IconName,x,(Height-20)/2,color);
@@ -72,8 +112,7 @@ namespace GIDE
                     TextRenderer.DrawText(g,KeyHint,small,new Rectangle(0,0,right,Height),Theme.TextFaint,flags|TextFormatFlags.Right);
                     right-=TextRenderer.MeasureText(KeyHint,small).Width+14;
                 }
-            }
-            int start=IconName==null?9:40;
+            }            int start=IconName==null?9:40;
             TextRenderer.DrawText(g,Text,Font,new Rectangle(start,0,Math.Max(1,right-start),Height),hot?Theme.Text:ForeColor,flags|TextFormatFlags.EndEllipsis);
         }
 
@@ -132,8 +171,17 @@ namespace GIDE
     internal sealed class Vista : Panel
     {
         Bitmap art;
-        internal Vista() { DoubleBuffered=true; ResizeRedraw=true; }
-        protected override void Dispose(bool disposing) { if (disposing && art!=null) art.Dispose(); base.Dispose(disposing); }
+        readonly Timer twinkle=new Timer {Interval=50};
+        readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
+        PointF[] stars=new PointF[0];
+        float[] phase=new float[0];
+        internal Vista()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);
+            twinkle.Tick+=delegate { if (Visible && FindForm()!=null && FindForm().WindowState!=FormWindowState.Minimized) Invalidate(); };
+            VisibleChanged+=delegate { if (Visible) twinkle.Start(); else twinkle.Stop(); };
+        }
+        protected override void Dispose(bool disposing) { if (disposing) { twinkle.Dispose(); if (art!=null) art.Dispose(); } base.Dispose(disposing); }
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Width<20 || Height<20) return;
@@ -141,28 +189,35 @@ namespace GIDE
                 if (art!=null) art.Dispose();
                 art=new Bitmap(Width,Height);
                 using (var g=Graphics.FromImage(art)) Draw(g);
+                var rng=new Random(7);
+                stars=new PointF[Width/9]; phase=new float[stars.Length];
+                for (int i=0;i<stars.Length;i++) { stars[i]=new PointF(rng.Next(Width),rng.Next(Height*45/100)); phase[i]=(float)(rng.NextDouble()*6.28); }
             }
             e.Graphics.DrawImageUnscaled(art,0,0);
+            e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+            double t=clock.Elapsed.TotalSeconds;
+            for (int i=0;i<stars.Length;i++) {
+                int a=(int)(70+150*(0.5+0.5*Math.Sin(t*1.6+phase[i])));
+                float r=i%7==0?1.9f:1.2f;
+                using (var b=new SolidBrush(Color.FromArgb(a,232,240,255))) e.Graphics.FillEllipse(b,stars[i].X,stars[i].Y,r,r);
+            }
         }
         void Draw(Graphics g)
         {
             int w=Width,h=Height;
             var rng=new Random(56);
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            g.Clear(Theme.BgDeep);
+            g.Clear(Parent!=null?Parent.BackColor:Theme.BgPanel);
             using (var border=RoundedDraw.Path(ClientRectangle,12)) g.SetClip(border);
-            using (var sky=new LinearGradientBrush(ClientRectangle,Color.FromArgb(18,44,55),Color.FromArgb(149,211,176),90f))
+            using (var sky=new LinearGradientBrush(ClientRectangle,Color.FromArgb(14,19,48),Color.FromArgb(112,96,214),90f))
                 g.FillRectangle(sky,ClientRectangle);
             int sun=w*68/100,sy=h*41/100;
             for (int i=80;i>=20;i-=2)
-                using(var halo=new SolidBrush(Color.FromArgb(5,255,235,184))) g.FillEllipse(halo,sun-i,sy-i,i*2,i*2);
-            using (var moon=new SolidBrush(Color.FromArgb(255,235,192))) g.FillEllipse(moon,sun-17,sy-17,34,34);
-            for (int i=0;i<w/4;i++) {
-                using(var star=new SolidBrush(Color.FromArgb(rng.Next(25,160),255,255,241)))
-                    g.FillEllipse(star,rng.Next(w),rng.Next(h/2),1.3f,1.3f);
-            }
+                using(var halo=new SolidBrush(Color.FromArgb(6,120,226,255))) g.FillEllipse(halo,sun-i,sy-i,i*2,i*2);
+            using (var moon=new LinearGradientBrush(new Rectangle(sun-17,sy-17,34,34),Color.FromArgb(236,246,255),Color.FromArgb(150,225,255),45f))
+                g.FillEllipse(moon,sun-17,sy-17,34,34);
             for (int layer=0;layer<5;layer++) {
-                Color c=new[]{Color.FromArgb(75,132,132),Color.FromArgb(48,100,104),Color.FromArgb(32,74,81),Color.FromArgb(19,48,57),Color.FromArgb(12,29,37)}[layer];
+                Color c=new[]{Color.FromArgb(86,88,176),Color.FromArgb(60,64,140),Color.FromArgb(42,47,108),Color.FromArgb(28,33,80),Color.FromArgb(18,23,56)}[layer];
                 var edge=new Point[w+2];
                 double noise=0;
                 for(int x=0;x<w;x++){
@@ -187,16 +242,56 @@ namespace GIDE
                     }
                 }
             }
-            using(var shade=new LinearGradientBrush(ClientRectangle,Color.FromArgb(145,10,23,30),Color.Transparent,0f))
+            using(var shade=new LinearGradientBrush(ClientRectangle,Color.FromArgb(150,12,16,40),Color.Transparent,0f))
                 g.FillRectangle(shade,ClientRectangle);
             using(var title=Theme.Font(26,FontStyle.Bold))
                 g.DrawString("GIDE",title,Brushes.White,23,h-70);
             using(var sub=Theme.Font(9))
-            using(var ink=new SolidBrush(Color.FromArgb(186,213,212)))
+            using(var ink=new SolidBrush(Color.FromArgb(196,206,240)))
                 g.DrawString("Local AI workspace",sub,ink,27,h-29);
         }
     }
 
+    // Page background with two softly glowing orbs that drift, as in DriversGet.
+    // Pauses while hidden or minimized so it costs nothing in the background.
+    internal sealed class OrbPanel : Panel
+    {
+        readonly Timer frame=new Timer {Interval=33};
+        readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
+        internal OrbPanel()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);
+            frame.Tick+=delegate {
+                var form=FindForm();
+                if (Visible && form!=null && form.WindowState!=FormWindowState.Minimized) Invalidate(false);
+            };
+            VisibleChanged+=delegate { if (Visible) frame.Start(); else frame.Stop(); };
+        }
+        protected override void Dispose(bool disposing) { if (disposing) frame.Dispose(); base.Dispose(disposing); }
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            using (var sky=new LinearGradientBrush(ClientRectangle.Width>0?ClientRectangle:new Rectangle(0,0,1,1),Theme.BgDeep,Theme.BgMid,90f))
+                g.FillRectangle(sky,ClientRectangle);
+            double t=clock.Elapsed.TotalSeconds;
+            int w=Width,h=Height;
+            Orb(g,(float)(w*.82+Math.Sin(t*.23)*w*.06),(float)(h*.18+Math.Cos(t*.19)*h*.07),Math.Max(w,h)*.42f,Theme.AccentLo,.26f);
+            Orb(g,(float)(w*.14+Math.Cos(t*.17)*w*.06),(float)(h*.9+Math.Sin(t*.21)*h*.06),Math.Max(w,h)*.48f,Theme.AccentHi,.14f);
+        }
+        static void Orb(Graphics g,float x,float y,float r,Color color,float alpha)
+        {
+            if (r<2) return;
+            using (var path=new GraphicsPath()) {
+                path.AddEllipse(x-r,y-r,r*2,r*2);
+                using (var brush=new PathGradientBrush(path)) {
+                    brush.CenterColor=Color.FromArgb((int)(255*alpha),color);
+                    brush.SurroundColors=new[]{Color.FromArgb(0,color)};
+                    g.FillPath(brush,path);
+                }
+            }
+        }
+        protected override void OnPaint(PaintEventArgs e) { }
+    }
     public partial class GIDEMainForm
     {
         readonly ToolTip studioTips=new ToolTip {ShowAlways=true,InitialDelay=380};
@@ -250,7 +345,7 @@ namespace GIDE
             BackColor=Theme.BgStatus;
             var top=new Panel {Dock=DockStyle.Top,Height=41,BackColor=Theme.BgStatus};
             top.Paint+=(s,e)=> {
-                InkButton.Glyph(e.Graphics,"brand",12,9,Theme.Accent);
+                InkButton.Glyph(e.Graphics,"brand",12,9,Theme.AccentHi);
                 using(var pen=new Pen(Theme.BorderSoft)) e.Graphics.DrawLine(pen,0,40,top.Width,40);
             };
             top.MouseDown+=(s,e)=>{
@@ -300,18 +395,19 @@ namespace GIDE
 
         Control StartView()
         {
-            var parent=new Panel {Dock=DockStyle.Fill,BackColor=Theme.BgDeep,AutoScroll=true};
-            var start=new Panel {BackColor=Theme.BgDeep,Height=380};
+            var parent=new OrbPanel {Dock=DockStyle.Fill,BackColor=Theme.BgDeep,AutoScroll=true};
+            Theme.DarkScroll(parent);
+            var start=new RoundedPanel {BackColor=Theme.BgPanel,Height=360,Radius=16,BorderColor=Theme.BorderSoft,BorderWidth=1,Padding=new Padding(10)};
             parent.Controls.Add(start);
             parent.Resize+=delegate {
-                int w=Math.Min(488,Math.Max(250,parent.ClientSize.Width-64));
-                start.SetBounds(Math.Max(0,(parent.ClientSize.Width-w)/2),Math.Max(10,(parent.ClientSize.Height-412)/2),w,380);
+                int w=Math.Min(508,Math.Max(260,parent.ClientSize.Width-64));
+                start.SetBounds(Math.Max(0,(parent.ClientSize.Width-w)/2),Math.Max(10,(parent.ClientSize.Height-392)/2),w,360);
             };
             Row(start,"terminal","Open terminal","Ctrl + \u0060",()=>ShowDrawer(false));
             Row(start,"search","Find a file","Ctrl + P",()=>ProjectSearch(false));
             Row(start,"file","New file","Ctrl + N",()=>OpenDocument(null));
             Row(start,"folder","Open folder","Ctrl + K",()=>ProjectButton_Click(this,EventArgs.Empty));
-            start.Controls.Add(new Panel {Dock=DockStyle.Top,Height=16});
+            start.Controls.Add(new Panel {Dock=DockStyle.Top,Height=14,BackColor=Theme.BgPanel});
             start.Controls.Add(new Vista {Dock=DockStyle.Top,Height=156});
             return parent;
         }

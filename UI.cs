@@ -11,20 +11,21 @@ namespace GIDE
     /// </summary>
     public static class Theme
     {
-        public static readonly Color BgDeep = ColorTranslator.FromHtml("#15171B");
-        public static readonly Color BgMid = ColorTranslator.FromHtml("#111317");
-        public static readonly Color BgPanel = ColorTranslator.FromHtml("#21252B");
-        public static readonly Color BgPanelHi = ColorTranslator.FromHtml("#292E35");
-        public static readonly Color BgInput = ColorTranslator.FromHtml("#1B1E23");
-        public static readonly Color BgStatus = ColorTranslator.FromHtml("#101215");
-        public static readonly Color Accent = ColorTranslator.FromHtml("#81DFBD");
-        public static readonly Color AccentHi = ColorTranslator.FromHtml("#A4F5D6");
-        public static readonly Color AccentLo = ColorTranslator.FromHtml("#4D9C91");
-        public static readonly Color Text = ColorTranslator.FromHtml("#E6E9EE");
-        public static readonly Color TextDim = ColorTranslator.FromHtml("#ADB3BE");
-        public static readonly Color TextFaint = ColorTranslator.FromHtml("#89929F");
-        public static readonly Color Border = ColorTranslator.FromHtml("#363B42");
-        public static readonly Color BorderSoft = ColorTranslator.FromHtml("#25292F");
+        // DriversGet palette: navy surfaces (no black), purple-to-cyan accents.
+        public static readonly Color BgDeep = ColorTranslator.FromHtml("#121830");     // editor and page surface
+        public static readonly Color BgMid = ColorTranslator.FromHtml("#161C38");      // side panels, tabs
+        public static readonly Color BgPanel = ColorTranslator.FromHtml("#1E2547");    // cards, hover
+        public static readonly Color BgPanelHi = ColorTranslator.FromHtml("#283059");  // stronger hover
+        public static readonly Color BgInput = ColorTranslator.FromHtml("#1A2042");    // text fields
+        public static readonly Color BgStatus = ColorTranslator.FromHtml("#0F1428");   // title bar, rail, status bar
+        public static readonly Color Accent = ColorTranslator.FromHtml("#8391FF");     // purple, readable as text
+        public static readonly Color AccentHi = ColorTranslator.FromHtml("#2DD4F0");   // cyan end of the gradient
+        public static readonly Color AccentLo = ColorTranslator.FromHtml("#6C7BFF");   // purple start of the gradient
+        public static readonly Color Text = ColorTranslator.FromHtml("#ECEFFC");
+        public static readonly Color TextDim = ColorTranslator.FromHtml("#A3ACD0");
+        public static readonly Color TextFaint = ColorTranslator.FromHtml("#7A83AD");
+        public static readonly Color Border = ColorTranslator.FromHtml("#323B6B");
+        public static readonly Color BorderSoft = ColorTranslator.FromHtml("#242B52");
         public static readonly Color UserBubble = ColorTranslator.FromHtml("#91A0FF");
         public static readonly Color AiBubble = ColorTranslator.FromHtml("#3DDC97");
         public static readonly Color ErrorBubble = ColorTranslator.FromHtml("#FF6B6B");
@@ -43,6 +44,23 @@ namespace GIDE
         {
             try { return new Font(FontFamilyMono, size, style); }
             catch { return new Font("Consolas", size, style); }
+        }
+
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        static extern int SetWindowTheme(IntPtr window, string app, string idList);
+
+        // Dark scrollbars on standard controls (Windows 10 1809 and newer). No effect elsewhere.
+        public static void DarkScroll(Control control)
+        {
+            EventHandler apply = delegate { try { SetWindowTheme(control.Handle, "DarkMode_Explorer", null); } catch (Exception) { } };
+            if (control.IsHandleCreated) apply(control, EventArgs.Empty);
+            control.HandleCreated += apply;
+        }
+
+        // Purple-to-cyan brush used by primary buttons and highlights.
+        public static LinearGradientBrush Gradient(Rectangle area)
+        {
+            return new LinearGradientBrush(new Rectangle(area.X, area.Y, Math.Max(1, area.Width), Math.Max(1, area.Height)), AccentLo, AccentHi, 0f);
         }
     }
 
@@ -67,7 +85,7 @@ namespace GIDE
             DoubleBuffered  = true;
             BackColor       = Theme.BgDeep;
             GradientTop     = Theme.BgDeep;
-            GradientBottom  = Color.FromArgb(38, 39, 43);
+            GradientBottom  = Theme.BgMid;
             Angle           = 90f;
             ShowGlow        = true;
         }
@@ -104,8 +122,8 @@ namespace GIDE
                     path.AddEllipse(cx - r, cy - r, r * 2, r * 2);
                     using (var pgb = new PathGradientBrush(path))
                     {
-                        pgb.CenterColor = Color.FromArgb(30, 138, 180, 248);
-                        pgb.SurroundColors = new[] { Color.FromArgb(0, 32, 33, 36) };
+                        pgb.CenterColor = Color.FromArgb(34, Theme.AccentLo);
+                        pgb.SurroundColors = new[] { Color.FromArgb(0, Theme.BgDeep) };
                         pgb.CenterPoint = new PointF(cx, cy);
                         g.FillPath(pgb, path);
                     }
@@ -181,18 +199,25 @@ namespace GIDE
             BackColor = Theme.BgPanel;
         }
 
+        // Setting Region inside OnPaint made the panel repaint itself continuously.
+        // The clip only changes with size, so set it there.
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (Width <= 0 || Height <= 0) return;
+            using (var path = RoundedDraw.Path(new Rectangle(0, 0, Width, Height), _radius)) Region = new Region(path);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.BgDeep);
 
             var rect = new Rectangle(0, 0, Width - 1, Height - 1);
             using (var path = RoundedDraw.Path(rect, _radius))
             {
-                // Clip to rounded shape so no corner artifacts appear
-                this.Region = new Region(path);
-
                 using (var brush = new SolidBrush(BackColor))
                     g.FillPath(brush, path);
 
@@ -308,6 +333,8 @@ namespace GIDE
             var g = pe.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            // The double buffer is shared between controls; clear it or old pixels show through.
+            g.Clear(Parent != null ? Parent.BackColor : Theme.BgDeep);
 
             var rect = new Rectangle(0, 0, Width - 1, Height - 1);
             Color fill = BackColor;

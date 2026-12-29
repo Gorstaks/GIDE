@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -71,12 +71,18 @@ namespace GIDE
         bool Review(string title,string diff)
         {
             using (var dialog = new Form { Text = "Review changes", Width = 900, Height = 680,
-                StartPosition = FormStartPosition.CenterParent, BackColor = Theme.BgMid, ForeColor = Theme.Text }) {
+                StartPosition = FormStartPosition.CenterParent, BackColor = Theme.BgMid, ForeColor = Theme.Text,
+                Padding = new Padding(14, 6, 14, 12) }) {
+                DarkFrame.Apply(dialog);
                 var preview = ConsoleBox();
                 preview.Text = diff;
-                var row = new Panel { Dock = DockStyle.Bottom, Height = 42 };
-                row.Controls.Add(ActionButton("Apply", () => dialog.DialogResult = DialogResult.OK));
-                var reject = ActionButton("Reject", () => dialog.DialogResult = DialogResult.Cancel);
+                var row = new Panel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(0, 10, 0, 0), BackColor = Theme.BgMid };
+                var apply = new SoftButton { Text = "Apply", Primary = true, Width = 130, Dock = DockStyle.Right };
+                apply.Click += delegate { dialog.DialogResult = DialogResult.OK; };
+                row.Controls.Add(apply);
+                row.Controls.Add(new Panel { Width = 10, Dock = DockStyle.Right, BackColor = Theme.BgMid });
+                var reject = new SoftButton { Text = "Reject", Width = 130, Dock = DockStyle.Right };
+                reject.Click += delegate { dialog.DialogResult = DialogResult.Cancel; };
                 row.Controls.Add(reject);
                 dialog.CancelButton = reject;
                 dialog.Controls.Add(preview);

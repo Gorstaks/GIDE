@@ -107,7 +107,8 @@ namespace GIDE
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            MicaHelper.Apply(this);
+            // No Mica here: it extends the frame over the whole window, and DWM then blends the
+            // desktop backdrop into every dark pixel, so panels render in mismatched washed-out shades.
         }
 
         private void InitializeComponent()
@@ -170,6 +171,7 @@ namespace GIDE
                 ReadOnly = true,
                 Visible = false
             };
+            Theme.DarkScroll(chatHistory);
 
             // Wrapper to give chat history the same horizontal margins as input
             Panel chatMarginPanel = new Panel
@@ -365,6 +367,7 @@ namespace GIDE
                 ImageList = CreateFileIcons()
             };
             projectTree.NodeMouseDoubleClick += ProjectTree_NodeMouseDoubleClick;
+            Theme.DarkScroll(projectTree);
             projectTree.ItemHeight = 25;
             projectTree.BeforeExpand += ProjectTree_BeforeExpand;
 
@@ -403,7 +406,7 @@ namespace GIDE
             ToolStripMenuItem helpMenu = new ToolStripMenuItem("Help");
             helpMenu.DropDownItems.Add("About GIDE", null, (s, e) =>
             {
-                MessageBox.Show("GIDE 1.1.1 - Local AI Workspace\n\n" +
+                MessageBox.Show("GIDE 1.1.2 - Local AI Workspace\n\n" +
                     "100% Free - No API Keys - Local Processing\n\n" +
                     "Uses Qwen3 models via llama.cpp",
                     "About GIDE", MessageBoxButtons.OK, MessageBoxIcon.Information);

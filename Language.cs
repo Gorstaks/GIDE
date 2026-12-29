@@ -195,7 +195,9 @@ namespace GIDE
 
         void ShowReport(string title,string text)
         {
-            using (var dialog=new Form { Text=title,Width=740,Height=420,StartPosition=FormStartPosition.CenterParent }) {
+            using (var dialog=new Form { Text=title,Width=740,Height=420,StartPosition=FormStartPosition.CenterParent,
+                BackColor=Theme.BgMid,ForeColor=Theme.Text,Padding=new Padding(12) }) {
+                DarkFrame.Apply(dialog);
                 var report=ConsoleBox();
                 report.WordWrap=true;
                 report.Text=String.IsNullOrWhiteSpace(text)?"No results.":text;
