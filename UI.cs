@@ -11,26 +11,26 @@ namespace GIDE
     /// </summary>
     public static class Theme
     {
-        public static readonly Color BgDeep = ColorTranslator.FromHtml("#11162C");
-        public static readonly Color BgMid = ColorTranslator.FromHtml("#0D1122");
-        public static readonly Color BgPanel = ColorTranslator.FromHtml("#1B2142");
-        public static readonly Color BgPanelHi = ColorTranslator.FromHtml("#252C54");
-        public static readonly Color BgInput = ColorTranslator.FromHtml("#161B36");
-        public static readonly Color BgStatus = ColorTranslator.FromHtml("#0D1122");
-        public static readonly Color Accent = ColorTranslator.FromHtml("#2DD4F0");
-        public static readonly Color AccentHi = ColorTranslator.FromHtml("#91EBFF");
-        public static readonly Color AccentLo = ColorTranslator.FromHtml("#6C7BFF");
-        public static readonly Color Text = ColorTranslator.FromHtml("#E9ECFA");
-        public static readonly Color TextDim = ColorTranslator.FromHtml("#A3ACD0");
-        public static readonly Color TextFaint = ColorTranslator.FromHtml("#8893BE");
-        public static readonly Color Border = ColorTranslator.FromHtml("#2C345F");
-        public static readonly Color BorderSoft = ColorTranslator.FromHtml("#252C54");
+        public static readonly Color BgDeep = ColorTranslator.FromHtml("#15171B");
+        public static readonly Color BgMid = ColorTranslator.FromHtml("#111317");
+        public static readonly Color BgPanel = ColorTranslator.FromHtml("#21252B");
+        public static readonly Color BgPanelHi = ColorTranslator.FromHtml("#292E35");
+        public static readonly Color BgInput = ColorTranslator.FromHtml("#1B1E23");
+        public static readonly Color BgStatus = ColorTranslator.FromHtml("#101215");
+        public static readonly Color Accent = ColorTranslator.FromHtml("#81DFBD");
+        public static readonly Color AccentHi = ColorTranslator.FromHtml("#A4F5D6");
+        public static readonly Color AccentLo = ColorTranslator.FromHtml("#4D9C91");
+        public static readonly Color Text = ColorTranslator.FromHtml("#E6E9EE");
+        public static readonly Color TextDim = ColorTranslator.FromHtml("#ADB3BE");
+        public static readonly Color TextFaint = ColorTranslator.FromHtml("#89929F");
+        public static readonly Color Border = ColorTranslator.FromHtml("#363B42");
+        public static readonly Color BorderSoft = ColorTranslator.FromHtml("#25292F");
         public static readonly Color UserBubble = ColorTranslator.FromHtml("#91A0FF");
         public static readonly Color AiBubble = ColorTranslator.FromHtml("#3DDC97");
         public static readonly Color ErrorBubble = ColorTranslator.FromHtml("#FF6B6B");
 
-        public static readonly string FontFamily      = "Segoe UI Variable";
-        public static readonly string FontFamilyMono  = "Cascadia Mono";
+        public static readonly string FontFamily      = "Segoe UI";
+        public static readonly string FontFamilyMono  = "Consolas";
         public static readonly string FontFamilyFallback = "Segoe UI";
 
         public static Font Font(float size, FontStyle style = FontStyle.Regular)

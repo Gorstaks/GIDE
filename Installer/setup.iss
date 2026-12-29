@@ -2,7 +2,7 @@
 ; Requires InnoSetup 6.x or 7.x
 
 #define MyAppName "GIDE"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.1.1"
 #define MyAppPublisher "Gorstak"
 #define MyAppURL "https://github.com/Gorstaks/GIDE"
 #define MyAppExeName "GIDE.exe"

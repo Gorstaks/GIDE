@@ -142,6 +142,7 @@ namespace GIDE
             Uri uri;
             string address=loc.Str("uri");
             if (address=="") address=loc.Str("targetUri");
+            address=address.Replace("%3A",":").Replace("%3a",":");
             if (!Uri.TryCreate(address,UriKind.Absolute,out uri) || !uri.IsFile || !File.Exists(uri.LocalPath))
                 throw new IOException("No local definition.");
             var start=(loc.Map("range")??loc.Map("targetSelectionRange")).Map("start");

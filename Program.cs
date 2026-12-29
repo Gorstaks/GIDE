@@ -4,7 +4,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyProduct("GIDE")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
 
 namespace GIDE
 {

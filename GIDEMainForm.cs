@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -25,7 +25,7 @@ namespace GIDE
         private TextBox inputBox;
         private Button sendButton;
         private ComboBox modelSelector;
-        private Button newChatButton;
+        private InkButton modelPicker;
         private TreeView projectTree;
         private Label statusLabel;
         private Label projectPathLabel;
@@ -142,105 +142,16 @@ namespace GIDE
                 Padding = new Padding(0)
             };
 
-            // === TOP BAR (Menu + Model Selector) ===
-            Panel topBar = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 64,
-                BackColor = Color.Transparent,
-                Padding = new Padding(24, 14, 24, 14)
+            modelSelector = new ComboBox { Visible=false,DropDownStyle=ComboBoxStyle.DropDownList };
+            modelSelector.SelectedIndexChanged+=delegate {
+                if(modelPicker!=null && modelSelector.SelectedIndex>=0) {
+                    var model=_availableModels[modelSelector.SelectedIndex];
+                    modelPicker.Text=model.DisplayName.Split('(')[0].Trim()+"  ⌄";
+                    studioTips.SetToolTip(modelPicker,model.DisplayName+"   /   "+model.Size);
+                }
             };
-
-            // Model selector on the right
-            modelSelector = new ComboBox
-            {
-                Width = 240,
-                Height = 36,
-                Left = topBar.Width - 360,
-                Top = 14,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Theme.BgPanel,
-                ForeColor = Theme.Text,
-                Font = Theme.Font(10f),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-            modelSelector.SelectionChangeCommitted += ModelSelector_SelectedIndexChanged;
-            modelSelector.DrawMode = DrawMode.OwnerDrawFixed;
-            modelSelector.ItemHeight = 28;
-            modelSelector.DrawItem += (s,e) => {
-                using (var fill = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Theme.BgPanelHi : Theme.BgInput))
-                    e.Graphics.FillRectangle(fill,e.Bounds);
-                if (e.Index >= 0) TextRenderer.DrawText(e.Graphics,modelSelector.Items[e.Index].ToString(),
-                    modelSelector.Font,e.Bounds,Theme.Text,TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            };
-            topBar.Controls.Add(modelSelector);
-
-            // Download button next to model selector
-            RoundedButton downloadBtn = new RoundedButton
-            {
-                Text = "Download",
-                Width = 100,
-                Height = 36,
-                Left = topBar.Width - 110,
-                Top = 14,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                BackColor = Theme.BgPanel,
-                HoverColor = Theme.BgPanelHi,
-                PressColor = Theme.BgMid,
-                ForeColor = Theme.Text,
-                BorderColor = Theme.Border,
-                BorderWidth = 1,
-                Font = Theme.Font(9.5f, FontStyle.Bold),
-                Radius = 12
-            };
-            downloadBtn.Click += DownloadBtn_Click;
-            topBar.Controls.Add(downloadBtn);
-
-            // Project button on the left - toggles sidebar
-            RoundedButton toggleProjectBtn = new RoundedButton
-            {
-                Text = "Explorer",
-                Width = 90,
-                Height = 36,
-                Left = 24,
-                Top = 14,
-                BackColor = Theme.BgPanel,
-                HoverColor = Theme.BgPanelHi,
-                PressColor = Theme.BgMid,
-                ForeColor = Theme.Text,
-                BorderColor = Theme.Border,
-                BorderWidth = 1,
-                Font = Theme.Font(9.5f),
-                Radius = 12
-            };
-            toggleProjectBtn.Click += (s, e) => {
-                projectPanel.Visible = !projectPanel.Visible;
-
-                this.PerformLayout();
-            };
-            topBar.Controls.Add(toggleProjectBtn);
-
-            // New Chat button
-            newChatButton = new RoundedButton
-            {
-                Text = "New Chat",
-                Width = 100,
-                Height = 36,
-                Left = 124,
-                Top = 14,
-                BackColor = Theme.BgPanel,
-                HoverColor = Theme.BgPanelHi,
-                PressColor = Theme.BgMid,
-                ForeColor = Theme.Text,
-                BorderColor = Theme.Border,
-                BorderWidth = 1,
-                Font = Theme.Font(9.5f),
-                Radius = 12
-            };
-            newChatButton.Click += NewChatButton_Click;
-            topBar.Controls.Add(newChatButton);
-
+            modelSelector.EnabledChanged+=delegate { if(modelPicker!=null) modelPicker.Enabled=modelSelector.Enabled; };
+            Disposed+=delegate { modelSelector.Dispose(); studioTips.Dispose(); };
             // === CENTER CONTENT AREA ===
             centerArea = new Panel
             {
@@ -279,21 +190,13 @@ namespace GIDE
             };
             welcomePanel.Tag = "welcomePanel";
 
-            welcomePanel.Padding=new Padding(14,12,14,0);
-            welcomePanel.AutoScroll=true;
-            QuickAction(welcomePanel,"Write tests","",()=>Draft("Write tests for this code."));
-            QuickAction(welcomePanel,"Review changes","",()=>Draft("Review this code for bugs. Suggest improvements without changing files."));
-            QuickAction(welcomePanel,"Explain code","",()=>Draft("Explain this code and its dependencies."));
-            var hint=Caption("Select code to include it in a draft.\nReview the draft before sending.",70);
-            hint.ForeColor=Theme.TextDim;
-            welcomePanel.Controls.Add(hint);
-            welcomePanel.Controls.Add(Caption("LOCAL ASSISTANT",36));
+            AssistantIntro(welcomePanel);
             // === BOTTOM INPUT PANEL (docked at bottom of center area) ===
             // Use a plain dark panel as the dock-bottom container
             Panel inputDockPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 164,
+                Height = 150,
                 BackColor = Color.Transparent,
                 Padding = new Padding(10, 10, 10, 14)
             };
@@ -316,7 +219,7 @@ namespace GIDE
                 Multiline = true,
                 BackColor = Theme.BgInput,
                 ForeColor = Theme.TextDim,
-                Font = Theme.Font(12f),
+                Font = Theme.Font(10.5f),
                 BorderStyle = BorderStyle.None,
                 Text = "Ask GIDE anything...",
                 AcceptsReturn = true
@@ -346,25 +249,28 @@ namespace GIDE
                 Padding = new Padding(0, 4, 0, 0)
             };
 
-            // Send button (right side)
-            sendButton = new RoundedButton
-            {
-                Text = "Send",
-                Width = 96,
-                Height = 32,
-                Dock = DockStyle.Right,
-                BackColor = Color.FromArgb(78,91,210),
-                HoverColor = Theme.AccentLo,
-                PressColor = Theme.BgMid,
-                ForeColor = Theme.Text,
-                BorderColor = Theme.Border,
-                BorderWidth = 1,
-                Font = Theme.Font(10f, FontStyle.Bold),
-                Radius = 10
-            };
-            sendButton.Click += SendButton_Click;
-
+            sendButton=IconAction("send","Send   Enter",SendFromComposer);
+            ((InkButton)sendButton).Primary=true;
+            sendButton.Width=38;
+            stopButton=IconAction("close","Stop generation",()=>{stopRequested=true; UpdateStatus("Stopping after the current response");});
+            stopButton.Enabled=false;
+            stopButton.Visible=false;
+            stopButton.EnabledChanged+=delegate {stopButton.Visible=stopButton.Enabled;sendButton.Visible=!stopButton.Enabled;};
+            var attach=IconAction("add","Attach code   Ctrl+L",AttachCode);
+            attach.Dock=DockStyle.Left;
+            modelPicker=new InkButton {Dock=DockStyle.Fill,Text="Choose model",ForeColor=Theme.TextDim,Font=Theme.Font(9),BackColor=Theme.BgInput};
+            modelPicker.Click+=delegate { ShowModels(); };
+            bottomRow.Controls.Add(modelPicker);
+            bottomRow.Controls.Add(attach);
             bottomRow.Controls.Add(sendButton);
+            bottomRow.Controls.Add(stopButton);
+            agentMode=new CheckBox {Text="Agent",Checked=true,Appearance=Appearance.Button,FlatStyle=FlatStyle.Flat,
+                TextAlign=ContentAlignment.MiddleCenter,Dock=DockStyle.Left,Width=57,Font=Theme.Font(9),ForeColor=Theme.Accent,Cursor=Cursors.Hand};
+            agentMode.FlatAppearance.BorderSize=0;
+            agentMode.FlatAppearance.CheckedBackColor=Theme.BgPanel;
+            agentMode.CheckedChanged+=delegate {agentMode.Text=agentMode.Checked?"Agent":"Chat";};
+            studioTips.SetToolTip(agentMode,"Switch between multi-step agent and single response");
+            bottomRow.Controls.Add(agentMode);
 
             inputWrapper.Controls.Add(inputBox);
             inputWrapper.Controls.Add(bottomRow);
@@ -380,7 +286,7 @@ namespace GIDE
             statusPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 32,
+                Height = 25,
                 BackColor = Theme.BgStatus
             };
 
@@ -399,7 +305,7 @@ namespace GIDE
                 Dock = DockStyle.Fill,
                 ForeColor = Theme.TextDim,
                 Font = Theme.Font(9f),
-                Padding = new Padding(14, 6, 10, 0),
+                Padding = new Padding(14, 3, 10, 0),
                 BackColor = Color.Transparent
             };
 
@@ -426,30 +332,16 @@ namespace GIDE
             projectPanel = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 224,
+                Width = 218,
                 BackColor = Theme.BgMid,
-                Padding = new Padding(12, 12, 12, 12),
-                Visible = false
+                Padding = new Padding(8,0,8,6)
             };
-
-            // Open Folder button at top of sidebar
-            RoundedButton openFolderBtn = new RoundedButton
-            {
-                Dock = DockStyle.Top,
-                Height = 40,
-                Text = "Open Folder",
-                BackColor = Theme.BgPanel,
-                HoverColor = Theme.BgPanelHi,
-                PressColor = Theme.BgMid,
-                ForeColor = Theme.Text,
-                BorderColor = Theme.Border,
-                BorderWidth = 1,
-                Font = Theme.Font(10f),
-                Radius = 12,
-                Margin = new Padding(0, 0, 0, 8)
-            };
-            openFolderBtn.Click += ProjectButton_Click;
-
+            var explorerHeader=Caption("Explorer",40);
+            explorerHeader.ForeColor=Theme.Text;
+            explorerHeader.Font=Theme.Font(10,FontStyle.Bold);
+            explorerHeader.Padding=new Padding(8,0,0,0);
+            explorerHeader.Controls.Add(IconAction("folder","Open folder   Ctrl+K",()=>ProjectButton_Click(this,EventArgs.Empty)));
+            explorerHeader.Controls.Add(IconAction("file","New file   Ctrl+N",()=>OpenDocument(null)));
             projectPathLabel = new Label
             {
                 Dock = DockStyle.Top,
@@ -477,19 +369,14 @@ namespace GIDE
             projectTree.BeforeExpand += ProjectTree_BeforeExpand;
 
             projectPanel.Controls.Add(projectTree);
+            projectPanel.Controls.Add(explorerHeader);
+            projectPathLabel.Visible=false;
             projectPanel.Controls.Add(projectPathLabel);
-            projectPanel.Controls.Add(openFolderBtn);
-
-            // Assemble - control order matters for docking
-            // Add in reverse order of docking priority
             mainContainer.Controls.Add(BuildWorkspace());
-            mainContainer.Controls.Add(topBar);
-
-            // Add controls to form in proper dock order (Fill first, then Left, then Bottom)
-            this.Controls.Add(mainContainer);  // Dock Fill - fills remaining space
-            this.Controls.Add(projectPanel); // Dock Left - takes left side
-            this.Controls.Add(statusPanel);  // Dock Bottom - takes bottom
-
+            Controls.Add(mainContainer);
+            Controls.Add(projectPanel);
+            Controls.Add(Rail());
+            Controls.Add(statusPanel);
             // Menu
             CreateMenu();
         }
@@ -509,13 +396,14 @@ namespace GIDE
             fileMenu.DropDownItems.Add("Exit", null, (s, e) => this.Close());
 
             ToolStripMenuItem toolsMenu = new ToolStripMenuItem("Tools");
+            toolsMenu.DropDownItems.Add("Download selected model",null,DownloadBtn_Click);
             toolsMenu.DropDownItems.Add("Model Manager", null, (s, e) => OpenModelManager());
             toolsMenu.DropDownItems.Add("Clear History", null, NewChatButton_Click);
 
             ToolStripMenuItem helpMenu = new ToolStripMenuItem("Help");
             helpMenu.DropDownItems.Add("About GIDE", null, (s, e) =>
             {
-                MessageBox.Show("GIDE 1.1 - Local AI Workspace\n\n" +
+                MessageBox.Show("GIDE 1.1.1 - Local AI Workspace\n\n" +
                     "100% Free - No API Keys - Local Processing\n\n" +
                     "Uses Qwen3 models via llama.cpp",
                     "About GIDE", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -529,7 +417,7 @@ namespace GIDE
             menuStrip.Items.Add(helpMenu);
 
             this.MainMenuStrip = menuStrip;
-            this.Controls.Add(menuStrip);
+            Controls.Add(TitleBar(menuStrip));
         }
 
         private void ApplyTheme()
@@ -996,12 +884,19 @@ namespace GIDE
             rootNode.Tag = path;
             rootNode.Nodes.Add("Loading...");
             projectTree.Nodes.Add(rootNode);
+            // Fill the root now. A TreeView only raises BeforeExpand once its handle exists,
+            // so a folder opened while the explorer is hidden would otherwise stay on "Loading...".
+            PopulateNode(rootNode);
             rootNode.Expand();
         }
 
         private void ProjectTree_BeforeExpand(object sender, TreeViewCancelEventArgs e)
         {
-            TreeNode node = e.Node;
+            PopulateNode(e.Node);
+        }
+
+        private void PopulateNode(TreeNode node)
+        {
             string path = node.Tag as string;
 
             if (path == null) return;
@@ -1065,6 +960,8 @@ namespace GIDE
                 e.SuppressKeyPress = false;
             }
         }
+
+        private void SendFromComposer() { SendButton_Click(this,EventArgs.Empty); }
 
         private void SendButton_Click(object sender, EventArgs e)
         {

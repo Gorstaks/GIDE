@@ -49,18 +49,18 @@ namespace GIDE
             var gpu=new HardwareDetector.GPUInfo { VendorId=0x10de,DedicatedVRAM=2UL<<30 };
             Check(gpu.IsNvidia && gpu.IsDiscrete && !gpu.IsAMD && !gpu.IsIntel,"graphics classification");
             using (var settings=new GIDESettingsForm()) {
-                var list=settings.Controls.OfType<GroupBox>().SelectMany(g=>g.Controls.OfType<ListView>()).Single();
-                Check(list.Items.Count>=4,"model manager lists available models");
-                foreach (ListViewItem item in list.Items) {
-                    var m=(GIDESettingsForm.FreeModelInfo)item.Tag;
+                var listed=settings.ListedModels.ToList();
+                Check(listed.Count>=4,"model manager lists available models");
+                foreach (var m in listed)
                     Check(_availableModels.Any(x=>x.Id==m.Id && x.DownloadUrl==m.DownloadUrl),"shared model catalog "+m.Id);
-                }
+                Check(listed.Select(m=>m.Id).SequenceEqual(_availableModels.Select(m=>m.Id).Where(id=>listed.Any(l=>l.Id==id))),"model manager keeps catalog order");
                 Call(settings,"RefreshButton_Click",settings,EventArgs.Empty);
+                Check(settings.ListedModels.Count()==listed.Count,"refresh rebuilds the list");
                 Call(settings,"SetProgress",150);
-                Check(list.Parent.Controls.OfType<ProgressBar>().Single().Value==100,"bounded model progress");
+                Check(settings.ProgressValue==100,"bounded model progress");
                 Call(settings,"SetStatus","test ready");
-                Check(list.Parent.Controls.OfType<Label>().Any(l=>l.Text=="test ready"),"model status");
-                Call(settings,"ModelListView_SelectedIndexChanged",list,EventArgs.Empty);
+                Check(settings.StatusText=="test ready","model status");
+                Call(settings,"OnSelectionChanged",settings,EventArgs.Empty);
                 var closing=new FormClosingEventArgs(CloseReason.UserClosing,false);
                 Call(settings,"OnFormClosing",closing);
                 Check(!closing.Cancel,"idle settings close");

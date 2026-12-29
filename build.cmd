@@ -8,7 +8,7 @@ echo ================================================
 echo.
 
 set CSC="C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-set VERSION=1.1.0
+set VERSION=1.1.1
 set OUTPUT=dist\GIDE.exe
 
 if not exist %CSC% (
@@ -46,7 +46,9 @@ echo [+] Compiling GIDE.exe...
     LocalModelEngine.cs ^
     RuntimeDependencyManager.cs ^
     UI.cs ^
+    Studio.cs ^
     GIDESettingsForm.cs ^
+    ModelCards.cs ^
     Workspace.cs ^
     Agent.cs ^
     Workbench.cs ^

@@ -16,6 +16,8 @@ namespace GIDE {
                     using (var loop=new ApplicationContext()) {
                         window.BeginInvoke(new Action(delegate {
                             try {
+                                if (Environment.GetEnvironmentVariable("GIDE_LIVE")=="1") window.CheckLive();
+                                if (Environment.GetEnvironmentVariable("GIDE_LANGUAGES")=="1") window.CheckOtherLanguages();
                                 window.CheckEditor();
                                 window.CheckIntegration();
                                 window.CheckWire();

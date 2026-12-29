@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -15,17 +16,15 @@ namespace GIDE
     public class GIDESettingsForm : Form
     {
         public string SelectedModelId { get; private set; }
-        private ListView modelListView;
-        private Label hardwareInfoLabel;
-        private ProgressBar downloadProgressBar;
         private Label statusLabel;
-        private Button downloadButton;
-        private Button selectButton;
-        private Button refreshButton;
-        private Button closeButton;
-        private GroupBox hardwareGroup;
-        private GroupBox modelsGroup;
-
+        private SoftButton downloadButton;
+        private SoftButton selectButton;
+        private SoftButton refreshButton;
+        private SoftButton closeButton;
+        private FlowLayoutPanel hardwarePanel;
+        private Panel modelList;
+        private ProgressLine downloadProgressBar;
+        private FreeModelInfo selectedModel;
         private HardwareDetector.HardwareInfo _hardware;
         private List<FreeModelInfo> _availableModels;
         private Thread _downloadThread;
@@ -54,161 +53,84 @@ namespace GIDE
             _hardware = HardwareDetector.GetHardwareInfo();
             InitializeAvailableModels();
             InitializeComponent();
-            Style(this);
             RefreshModelList();
         }
 
-        static void Style(Control parent)
+        internal IEnumerable<FreeModelInfo> ListedModels
         {
-            parent.BackColor=parent is Button ? Theme.BgPanel : Theme.BgDeep;
-            parent.ForeColor=Theme.Text;
-            if (parent is Button) {
-                var button=(Button)parent;
-                button.FlatStyle=FlatStyle.Flat;
-                button.FlatAppearance.BorderColor=Theme.Border;
-                button.FlatAppearance.MouseOverBackColor=Theme.BgPanelHi;
-            }
-            foreach (Control child in parent.Controls) Style(child);
+            // Top-docked cards are stored bottom-up; return them in on-screen order.
+            get { return modelList.Controls.OfType<ModelCard>().Reverse().Select(c => c.Model).ToList(); }
         }
+        internal int ProgressValue { get { return downloadProgressBar.Value; } }
+        internal string StatusText { get { return statusLabel.Text; } }
 
         private void InitializeComponent()
         {
-            this.Text = "GIDE Model Manager - Free Local AI Models";
-            this.Size = new Size(900, 650);
-            this.MinimumSize = new Size(800, 550);
-            this.StartPosition = FormStartPosition.CenterScreen;
-            this.Icon = SystemIcons.Application;
+            Text = "Models";
+            // Sizes are scaled here explicitly; automatic scaling would scale them twice.
+            AutoScaleMode = AutoScaleMode.None;
+            Func<float, int> s = v => Paint2.Px(this, v);
+            ClientSize = new Size(s(860), s(660));
+            MinimumSize = new Size(s(740), s(580));
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = false;
+            BackColor = Theme.BgDeep;
+            ForeColor = Theme.Text;
+            Font = Theme.Font(9.5f);
+            Padding = new Padding(s(28), s(20), s(28), s(20));
+            Icon = SystemIcons.Application;
+            DarkFrame.Apply(this);
 
-            // Hardware Info Group
-            hardwareGroup = new GroupBox
-            {
-                Text = "Your Hardware (Auto-Detected)",
-                Location = new Point(12, 12),
-                Size = new Size(860, 120),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
-            };
+            var title = new Label { Text = "Models", Dock = DockStyle.Top, Height = s(44), ForeColor = Theme.Text,
+                Font = Theme.Font(17f, FontStyle.Bold), BackColor = Theme.BgDeep };
+            var subtitle = new Label { Text = "Free models that run on this PC. No API keys, no internet after download.",
+                Dock = DockStyle.Top, Height = s(28), ForeColor = Theme.TextDim, BackColor = Theme.BgDeep };
 
-            hardwareInfoLabel = new Label
-            {
-                Location = new Point(15, 25),
-                Size = new Size(830, 85),
-                Font = new Font("Consolas", 10),
-                Text = GetHardwareDisplayText(),
-                AutoSize = false
-            };
-            hardwareGroup.Controls.Add(hardwareInfoLabel);
+            hardwarePanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = s(48), BackColor = Theme.BgDeep,
+                WrapContents = true, Padding = new Padding(0, s(6), 0, 0) };
+            foreach (string fact in HardwareFacts())
+                hardwarePanel.Controls.Add(new Chip(fact) { Ink = Theme.TextDim });
 
-            // Models Group
-            modelsGroup = new GroupBox
-            {
-                Text = "Available Free Models (100% Offline, No API Keys)",
-                Location = new Point(12, 145),
-                Size = new Size(860, 380),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
-            };
+            var listCaption = new Label { Text = "AVAILABLE", Dock = DockStyle.Top, Height = s(30), ForeColor = Theme.TextFaint,
+                Font = Theme.Font(8.5f, FontStyle.Bold), BackColor = Theme.BgDeep, TextAlign = ContentAlignment.BottomLeft,
+                Padding = new Padding(0, 0, 0, s(6)) };
+            modelList = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.BgDeep, Padding = new Padding(0, s(4), s(4), 0) };
 
-            // Model ListView
-            modelListView = new ListView
-            {
-                Location = new Point(15, 25),
-                Size = new Size(830, 300),
-                View = View.Details,
-                FullRowSelect = true,
-                GridLines = true,
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-                MultiSelect = false
-            };
+            var footer = new Panel { Dock = DockStyle.Bottom, Height = s(96), BackColor = Theme.BgDeep };
+            statusLabel = new Label { Text = "Select a model.", ForeColor = Theme.TextDim, BackColor = Theme.BgDeep,
+                AutoEllipsis = true, Location = new Point(0, s(10)), Height = s(24),
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top };
+            downloadProgressBar = new ProgressLine { Location = new Point(0, s(38)), Height = s(6), Visible = false,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top };
 
-            modelListView.Columns.Add("Status", 70);
-            modelListView.Columns.Add("Model", 180);
-            modelListView.Columns.Add("Size", 80);
-            modelListView.Columns.Add("Requirements", 150);
-            modelListView.Columns.Add("Description", 320);
-
-            modelListView.SelectedIndexChanged += ModelListView_SelectedIndexChanged;
-            modelListView.DoubleClick += ModelListView_DoubleClick;
-
-            // Status label
-            statusLabel = new Label
-            {
-                Location = new Point(15, 330),
-                Size = new Size(500, 20),
-                Text = "Ready",
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
-            };
-
-            // Progress bar
-            downloadProgressBar = new ProgressBar
-            {
-                Location = new Point(520, 330),
-                Size = new Size(325, 20),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-                Visible = false
-            };
-
-            modelsGroup.Controls.Add(modelListView);
-            modelsGroup.Controls.Add(statusLabel);
-            modelsGroup.Controls.Add(downloadProgressBar);
-
-            // Buttons
-            downloadButton = new Button
-            {
-                Text = "Download Selected Model",
-                Location = new Point(12, 535),
-                Size = new Size(180, 35),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
-                Enabled = false
-            };
+            downloadButton = new SoftButton { Text = "Download", Primary = true, Width = s(150), Height = s(40), Enabled = false };
             downloadButton.Click += DownloadButton_Click;
-
-            selectButton = new Button
-            {
-                Text = "Use Selected Model",
-                Location = new Point(205, 535),
-                Size = new Size(150, 35),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
-                Enabled = false
-            };
+            selectButton = new SoftButton { Text = "Use this model", Width = s(150), Height = s(40), Enabled = false };
             selectButton.Click += SelectButton_Click;
-
-            refreshButton = new Button
-            {
-                Text = "Refresh List",
-                Location = new Point(368, 535),
-                Size = new Size(120, 35),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
-            };
+            refreshButton = new SoftButton { Text = "Refresh", Width = s(110), Height = s(40) };
             refreshButton.Click += RefreshButton_Click;
-
-            closeButton = new Button
-            {
-                Text = "Close",
-                Location = new Point(752, 535),
-                Size = new Size(120, 35),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Right
-            };
-            closeButton.Click += (s, e) => this.Close();
-
-            // Help label
-            Label helpLabel = new Label
-            {
-                Location = new Point(12, 580),
-                Size = new Size(860, 25),
-                Text = "All models are 100% free and run locally. No internet connection required after download. No API keys needed.",
-                ForeColor = Color.DarkGreen,
-                Font = new Font(this.Font, FontStyle.Italic),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            closeButton = new SoftButton { Text = "Close", Width = s(110), Height = s(40) };
+            closeButton.Click += delegate { Close(); };
+            footer.Controls.AddRange(new Control[] { statusLabel, downloadProgressBar, downloadButton, selectButton, refreshButton, closeButton });
+            footer.Resize += delegate {
+                int w = footer.ClientSize.Width, y = footer.ClientSize.Height - s(44);
+                statusLabel.Width = w;
+                downloadProgressBar.Width = w;
+                closeButton.Location = new Point(w - closeButton.Width, y);
+                downloadButton.Location = new Point(0, y);
+                selectButton.Location = new Point(downloadButton.Right + s(10), y);
+                refreshButton.Location = new Point(selectButton.Right + s(10), y);
             };
 
-            this.Controls.Add(hardwareGroup);
-            this.Controls.Add(modelsGroup);
-            this.Controls.Add(downloadButton);
-            this.Controls.Add(selectButton);
-            this.Controls.Add(refreshButton);
-            this.Controls.Add(closeButton);
-            this.Controls.Add(helpLabel);
+            Controls.Add(modelList);
+            Controls.Add(listCaption);
+            Controls.Add(hardwarePanel);
+            Controls.Add(subtitle);
+            Controls.Add(title);
+            Controls.Add(footer);
+            AcceptButton = downloadButton;
+            CancelButton = closeButton;
         }
-
         private void InitializeAvailableModels()
         {
             _availableModels = new List<FreeModelInfo>
@@ -264,141 +186,91 @@ namespace GIDE
             };
         }
 
-        private string GetHardwareDisplayText()
+        private IEnumerable<string> HardwareFacts()
         {
             long ramGB = (long)Math.Round(_hardware.TotalRAM / (double)(1024 * 1024 * 1024));
-            long vramGB = _hardware.BestGPU != null ? (long)Math.Round(_hardware.BestGPU.DedicatedVRAM / (double)(1024 * 1024 * 1024)) : 0;
-
-            string gpuText = _hardware.BestGPU != null
-                ? string.Format("{0}\n  VRAM: {1} GB ({2})",
-                    _hardware.BestGPU.Name,
-                    vramGB,
-                    _hardware.BestGPU.IsDiscrete ? "Discrete" : "Integrated")
-                : "No GPU detected";
-
-            return string.Format(
-                "RAM: {0} GB\n" +
-                "CPU Cores: {1}\n" +
-                "GPU: {2}",
-                ramGB,
-                _hardware.CpuCores,
-                gpuText
-            );
+            yield return ramGB + " GB RAM";
+            yield return _hardware.CpuCores + " CPU threads";
+            if (_hardware.BestGPU == null) { yield return "No GPU detected"; yield break; }
+            long vramGB = (long)Math.Round(_hardware.BestGPU.DedicatedVRAM / (double)(1024 * 1024 * 1024));
+            yield return _hardware.BestGPU.Name;
+            yield return vramGB + " GB VRAM" + (_hardware.BestGPU.IsDiscrete ? "" : " (integrated)");
         }
-
         private void RefreshModelList()
         {
-            modelListView.Items.Clear();
+            string keep = selectedModel != null ? selectedModel.Id : null;
             long ramGB = (long)Math.Round(_hardware.TotalRAM / (double)(1024 * 1024 * 1024));
             long vramGB = _hardware.BestGPU != null ? (long)Math.Round(_hardware.BestGPU.DedicatedVRAM / (double)(1024 * 1024 * 1024)) : 0;
-
-            foreach (var model in _availableModels)
+            string recommended = GetRecommendedModelId();
+            modelList.SuspendLayout();
+            foreach (Control old in modelList.Controls.Cast<Control>().ToList()) old.Dispose();
+            modelList.Controls.Clear();
+            ModelCard pick = null;
+            // Docked to the top, so add in reverse to show the catalog order.
+            for (int i = _availableModels.Count - 1; i >= 0; i--)
             {
-                // Check if downloaded
-                string modelPath = ModelManager.GetModelPath(model.Id);
-                model.IsDownloaded = File.Exists(modelPath);
-
-                // Check if recommended
-                bool canRun = ramGB >= model.MinRamGB || (model.MinVramGB>0 && vramGB >= model.MinVramGB);
-                model.IsRecommended = canRun && (model.Id == GetRecommendedModelId());
-
-                string status = model.IsDownloaded ? "[Downloaded]" : (canRun ? "[Available]" : "[Need RAM]");
-                if (model.IsRecommended)
-                    status = "[RECOMMENDED]";
-
-                var item = new ListViewItem(new[]
-                {
-                    status,
-                    model.Name,
-                    model.Size,
-                    model.MinRequirements,
-                    model.Description
-                });
-
-                if (model.IsRecommended)
-                {
-                    item.BackColor = Theme.BgPanelHi;
-                    item.ForeColor = Theme.AiBubble;
-                    item.Font = new Font(modelListView.Font, FontStyle.Bold);
-                }
-                else if (model.IsDownloaded)
-                {
-                    item.BackColor = Theme.BgPanel;
-                }
-                else if (!canRun)
-                {
-                    item.ForeColor = Color.Gray;
-                }
-
-                item.Tag = model;
-                modelListView.Items.Add(item);
+                var model = _availableModels[i];
+                model.IsDownloaded = File.Exists(ModelManager.GetModelPath(model.Id));
+                bool canRun = ramGB >= model.MinRamGB || (model.MinVramGB > 0 && vramGB >= model.MinVramGB);
+                model.IsRecommended = canRun && model.Id == recommended;
+                var card = new ModelCard { Model = model, CanRun = canRun, Dock = DockStyle.Top };
+                card.Picked += delegate { Pick(card); };
+                card.Opened += delegate { Pick(card); if (card.Model.IsDownloaded) SelectModel(card.Model); else StartDownload(card.Model); };
+                modelList.Controls.Add(card);
+                if (model.Id == keep || (keep == null && model.IsRecommended)) pick = card;
             }
-
-            UpdateButtonStates();
+            modelList.ResumeLayout();
+            if (pick != null) Pick(pick); else { selectedModel = null; UpdateButtonStates(); }
         }
 
+        private void Pick(ModelCard card)
+        {
+            foreach (Control c in modelList.Controls)
+            {
+                var other = c as ModelCard;
+                if (other != null) other.Selected = other == card;
+            }
+            selectedModel = card.Model;
+            OnSelectionChanged(card, EventArgs.Empty);
+        }
         private string GetRecommendedModelId()
         {
             var rec = HardwareDetector.RecommendModel(_hardware);
             return rec.ModelId;
         }
 
-        private void ModelListView_SelectedIndexChanged(object sender, EventArgs e)
+        private void OnSelectionChanged(object sender, EventArgs e)
         {
             UpdateButtonStates();
         }
 
-        private void ModelListView_DoubleClick(object sender, EventArgs e)
-        {
-            if (modelListView.SelectedItems.Count > 0)
-            {
-                var model = (FreeModelInfo)modelListView.SelectedItems[0].Tag;
-                if (model.IsDownloaded)
-                {
-                    SelectModel(model);
-                }
-                else
-                {
-                    StartDownload(model);
-                }
-            }
-        }
-
         private void UpdateButtonStates()
         {
-            if (modelListView.SelectedItems.Count == 0)
+            var model = selectedModel;
+            downloadButton.Enabled = model != null && !model.IsDownloaded && !_isDownloading;
+            selectButton.Enabled = model != null && model.IsDownloaded && !_isDownloading;
+            downloadButton.Text = model != null && model.IsDownloaded ? "Downloaded" : "Download";
+            if (model != null && !_isDownloading)
             {
-                downloadButton.Enabled = false;
-                selectButton.Enabled = false;
-                return;
+                statusLabel.ForeColor = Theme.TextDim;
+                statusLabel.Text = model.IsDownloaded ? model.Name + " is ready. Choose Use this model." :
+                    "Download " + model.Name + " (" + model.Size + ").";
             }
-
-            var model = (FreeModelInfo)modelListView.SelectedItems[0].Tag;
-            downloadButton.Enabled = !model.IsDownloaded && !_isDownloading;
-            selectButton.Enabled = model.IsDownloaded;
-
-            downloadButton.Text = model.IsDownloaded ? "Already Downloaded" : "Download Selected Model";
         }
 
         private void DownloadButton_Click(object sender, EventArgs e)
         {
-            if (modelListView.SelectedItems.Count == 0) return;
-
-            var model = (FreeModelInfo)modelListView.SelectedItems[0].Tag;
-            StartDownload(model);
+            if (selectedModel != null) StartDownload(selectedModel);
         }
 
         private void SelectButton_Click(object sender, EventArgs e)
         {
-            if (modelListView.SelectedItems.Count == 0) return;
-
-            var model = (FreeModelInfo)modelListView.SelectedItems[0].Tag;
-            SelectModel(model);
+            if (selectedModel != null) SelectModel(selectedModel);
         }
-
         private void RefreshButton_Click(object sender, EventArgs e)
         {
             RefreshModelList();
+            statusLabel.ForeColor = Theme.TextDim;
             statusLabel.Text = "List refreshed at " + DateTime.Now.ToString("HH:mm:ss");
         }
 
@@ -506,7 +378,6 @@ namespace GIDE
                 _isDownloading = false;
                 this.Invoke(new Action(() =>
                 {
-                    downloadButton.Enabled = true;
                     refreshButton.Enabled = true;
                     downloadProgressBar.Visible = false;
                     UpdateButtonStates();
@@ -538,7 +409,7 @@ namespace GIDE
                 SelectedModelId=model.Id;
 
                 statusLabel.Text = "Selected: " + model.Name + " - Restart GIDE to use this model.";
-                statusLabel.ForeColor = Color.Green;
+                statusLabel.ForeColor = Theme.AiBubble;
             }
             catch (Exception ex)
             {
@@ -555,7 +426,7 @@ namespace GIDE
                 return;
             }
             statusLabel.Text = text;
-            statusLabel.ForeColor = Theme.Text;
+            statusLabel.ForeColor = text.StartsWith("Download failed") ? Theme.ErrorBubble : Theme.Text;
         }
 
         private void SetProgress(int percent)
@@ -565,7 +436,7 @@ namespace GIDE
                 this.Invoke(new Action<int>(SetProgress), percent);
                 return;
             }
-            downloadProgressBar.Value = Math.Min(100, Math.Max(0, percent));
+            downloadProgressBar.Value = percent;
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

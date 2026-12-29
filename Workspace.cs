@@ -52,63 +52,47 @@ namespace GIDE
         {
             projectPanel.Visible = true;
             workspace = new SplitContainer { Dock = DockStyle.Fill, Width = 960,
-                SplitterDistance = 596, FixedPanel = FixedPanel.Panel2, SplitterWidth = 4,
+                SplitterDistance = 596, FixedPanel = FixedPanel.Panel2, SplitterWidth = 2,
                 BackColor = Theme.Border, Panel1MinSize = 300, Panel2MinSize = 290 };
-            workspace.Panel2.BackColor = Theme.BgDeep;
+            workspace.Panel2.BackColor = Theme.BgMid;
             workspace.Panel2.Controls.Add(centerArea);
-            var header = Caption("", 38);
-            agentMode = new CheckBox { Text = "Agent", Checked = true, Dock = DockStyle.Left, Width = 84, ForeColor = Theme.Accent };
-            stopButton = ActionButton("Stop", () => { stopRequested = true; UpdateStatus("Stopping after the current model call"); });
-            stopButton.Enabled = false;
-            header.Controls.Add(agentMode);
-            header.Controls.Add(stopButton);
-            header.Controls.Add(ActionButton("Add code", AttachCode));
+            var header = Caption("Assistant", 40);
+            header.BackColor=Theme.BgMid;
+            header.ForeColor=Theme.Text;
+            header.Font=Theme.Font(10,FontStyle.Bold);
+            header.Controls.Add(IconAction("settings","Models",OpenModelManager));
+            header.Controls.Add(IconAction("add","New conversation",()=>NewChatButton_Click(this,EventArgs.Empty)));
+            header.Controls.Add(IconAction("close","Hide assistant   Ctrl+J",()=>workspace.Panel2Collapsed=true));
             workspace.Panel2.Controls.Add(header);
             var left = workspace.Panel1;
             left.BackColor = Theme.BgDeep;
             tabs = new ToolStrip { Dock = DockStyle.Top, AutoSize = false, Height = 36,
                 GripStyle = ToolStripGripStyle.Hidden, BackColor = Theme.BgMid,
-                Renderer = new ToolStripProfessionalRenderer(new GideMenuColors()) };
-            tabs.Items.Add(" + ", null, delegate { OpenDocument(null); });
-            var bar = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Theme.BgMid };
-            bar.Controls.Add(ActionButton("Close", CloseActive));
-            bar.Controls.Add(ActionButton("Save", delegate { SaveDocument(active, false); }));
-            bar.Controls.Add(ActionButton("Find", FindText));
-            bar.Controls.Add(ActionButton("Git", () => ShowDrawer(true)));
-            bar.Controls.Add(ActionButton("Terminal", () => ShowDrawer(false)));
-            bar.Controls.Add(ActionButton("Debug",ShowDebug));
-            bar.Controls.Add(ActionButton("Code",()=>Guard(StartLanguage)));
-            bar.Resize+=delegate { foreach (Control item in bar.Controls) item.Width = Math.Min(78,bar.Width/7); };
-            position = Caption("GIDE    /    WORKSPACE", 30);
-            position.Dock = DockStyle.Bottom;
-            surface = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12) };
-            var start = new GradientPanel { Dock = DockStyle.Fill, GradientTop = Theme.BgPanel, GradientBottom = Theme.BgDeep,
-                Padding = new Padding(24,28,24,16) };
-            start.AutoScroll=true;
-            QuickAction(start,"Search in files","Ctrl+Shift+F",()=>ProjectSearch(true));
-            QuickAction(start,"Quick open","Ctrl+P",()=>ProjectSearch(false));
-            QuickAction(start,"New document","Ctrl+N",()=>OpenDocument(null));
-            QuickAction(start,"Open folder","Ctrl+K",()=>ProjectButton_Click(this,EventArgs.Empty));
-            var title = Caption("GIDE", 78);
-            title.BackColor = Color.Transparent;
-            title.Font = Theme.Font(32, FontStyle.Bold);
-            title.ForeColor=Theme.Text;
-            title.Paint+=(s,e)=>{
-                e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                int x=title.Width-84;
-                using(var brush=new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(x,10,75,60),Theme.AccentLo,Theme.Accent,20f))
-                using(var pen=new Pen(brush,5)) {
-                    pen.StartCap=pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
-                    e.Graphics.DrawLines(pen,new[]{new Point(x+21,24),new Point(x+6,39),new Point(x+21,54)});
-                    e.Graphics.DrawLine(pen,x+45,16,x+30,62);
-                    e.Graphics.DrawLines(pen,new[]{new Point(x+54,24),new Point(x+69,39),new Point(x+54,54)});
-                }
-            };
-            var subtitle = Caption("WORKSPACE", 40);
-            subtitle.BackColor = Color.Transparent;
-            subtitle.ForeColor = Theme.TextDim;
-            start.Controls.Add(subtitle);
-            start.Controls.Add(title);
+                Renderer = new StudioTabRenderer() };
+            var tabHeader=new Panel { Dock=DockStyle.Top,Height=40,BackColor=Theme.BgMid };
+            tabs.Dock=DockStyle.Fill;
+            tabs.Font=Theme.Font(9.5f);
+            var home=new ToolStripLabel("   Welcome   ") {ForeColor=Theme.TextDim};
+            tabs.Items.Add(home);
+            tabHeader.Controls.Add(tabs);
+            tabHeader.Controls.Add(IconAction("add","New file   Ctrl+N",()=>OpenDocument(null)));
+            var close=IconAction("close","Close file   Ctrl+W",CloseActive);
+            var save=IconAction("save","Save   Ctrl+S",()=>SaveDocument(active,false));
+            close.Visible=save.Visible=false;
+            tabHeader.Controls.Add(close); tabHeader.Controls.Add(save);
+            ToolStripItemEventHandler update=delegate {home.Visible=documents.Count==0;close.Visible=save.Visible=documents.Count>0;};
+            tabs.ItemAdded+=update;
+            tabs.ItemRemoved+=update;
+            position = Caption("UTF-8", 24);
+            position.Dock = DockStyle.Right;
+            position.Width=320;
+            position.ForeColor=Theme.TextDim;
+            position.Font=Theme.Font(8.5f);
+            position.TextAlign=ContentAlignment.MiddleRight;
+            position.Padding=new Padding(0,0,14,0);
+            statusPanel.Controls.Add(position);
+            surface = new Panel { Dock = DockStyle.Fill };
+            var start=(Panel)StartView();
             surface.Controls.Add(start);
             startPage = start;
             query = new TextBox { Dock = DockStyle.Top, Visible = false, BackColor = Theme.BgPanel,
@@ -121,11 +105,9 @@ namespace GIDE
             };
             left.Controls.Add(surface);
             BuildDrawer(left);
-            left.Controls.Add(position);
             left.Controls.Add(query);
-            left.Controls.Add(bar);
-            left.Controls.Add(tabs);
-            var pulse = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = Theme.Border };
+            left.Controls.Add(tabHeader);
+            var pulse = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.BorderSoft };
             workspace.Panel2.Controls.Add(pulse);
             var animation = new Timer { Interval = 24 };
             int phase = 0;
@@ -144,20 +126,6 @@ namespace GIDE
             };
             pulse.Disposed += delegate { animation.Dispose(); };
             return workspace;
-        }
-
-        void QuickAction(Panel target,string text,string keys,Action action)
-        {
-            var b=(RoundedButton)ActionButton(text,action);
-            b.Shortcut=keys;
-            b.TextAlign=ContentAlignment.MiddleLeft;
-            b.Dock=DockStyle.Top;
-            b.Height=44;
-            b.BackColor=Theme.BgInput;
-            b.BorderColor=Theme.Border;
-            b.BorderWidth=1;
-            target.Controls.Add(new Panel {Dock=DockStyle.Top,Height=7,BackColor=Color.Transparent});
-            target.Controls.Add(b);
         }
 
         private void AddWorkspaceMenus(MenuStrip menu, ToolStripMenuItem file)
@@ -242,13 +210,13 @@ namespace GIDE
                 ForeColor = Color.FromArgb(220, 227, 240), Text = content };
             box.ClearUndo();
             BindCodeEditor(doc);
-            doc.Tab = new ToolStripButton { ForeColor = Theme.Text, AutoToolTip = false };
+            doc.Tab = new ToolStripButton { ForeColor = Theme.Text, AutoToolTip = false, Padding=new Padding(10,0,10,0) };
             doc.Tab.Click += delegate { ActivateDocument(doc); };
             box.TextChanged += delegate { if (!doc.Formatting) { doc.Dirty = true; Describe(doc); ScheduleSync(); } };
             box.SelectionChanged += delegate { if (doc == active && !doc.Formatting) Describe(doc); };
             documents.Add(doc);
             tabs.Items.Add(doc.Tab);
-            doc.Page = new Panel { Dock = DockStyle.Fill };
+            doc.Page = new Panel { Dock = DockStyle.Fill,Padding=new Padding(0,12,0,0) };
             var gutter = new Panel { Width = 60, Dock = DockStyle.Left };
             gutter.Cursor=Cursors.Hand;
             gutter.Click+=delegate {
@@ -304,7 +272,7 @@ namespace GIDE
             var box = doc.Editor;
             int line = box.GetLineFromCharIndex(box.SelectionStart);
             position.Text = String.Format("Ln {0}   Col {1}     UTF-8    /    {2}", line + 1,
-                box.SelectionStart - box.GetFirstCharIndexOfCurrentLine() + 1, doc.FileName ?? "Untitled");
+                box.SelectionStart - box.GetFirstCharIndexOfCurrentLine() + 1, Path.GetFileName(doc.FileName) ?? "Untitled");
         }
 
         private bool SaveDocument(Document doc, bool saveAs)
@@ -374,7 +342,7 @@ namespace GIDE
             doc.Page.Dispose();
             doc.Tab.Dispose();
             if (documents.Count > 0) ActivateDocument(documents.Last());
-            else { startPage.Show(); position.Text = "GIDE    /    WORKSPACE"; query.Hide(); }
+            else { startPage.Show(); position.Text = "UTF-8"; query.Hide(); }
         }
 
         class SearchHit

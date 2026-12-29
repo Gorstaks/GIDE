@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -32,6 +33,7 @@ namespace GIDE
         readonly object gate = new object();
         int seq;
         volatile bool closed;
+        ProcessTree tree;
         internal Action<string,Json> Event;
         internal Action<string> Trace;
         internal bool Running { get { return !closed; } }
@@ -47,6 +49,7 @@ namespace GIDE
             }};
             process.ErrorDataReceived += (s,e)=> { var log=Trace; if (log!=null && e.Data!=null) log(e.Data); };
             process.Start();
+            tree=ProcessTree.Adopt(process);
             process.BeginErrorReadLine();
             new Thread(ReadLoop) {IsBackground=true}.Start();
         }
@@ -157,9 +160,84 @@ namespace GIDE
                 foreach (var t in waiting.Values) t.TrySetException(new IOException("Server stopped."));
                 waiting.Clear();
             }
+            // Closing the job ends the server and every helper it started (tsserver, Pyright workers).
+            if (tree!=null) tree.Dispose();
             try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) {}
             catch (System.ComponentModel.Win32Exception) {}
+            try { process.WaitForExit(3000); } catch (InvalidOperationException) {}
             process.Dispose();
+        }
+    }
+
+    // Puts a process in a job object that kills all of its descendants when the job
+    // handle closes, including when GIDE itself exits or crashes.
+    internal sealed class ProcessTree : IDisposable
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct BasicLimits
+        {
+            public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass, SchedulingClass;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct IoCounters { public ulong a, b, c, d, e, f; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct ExtendedLimits
+        {
+            public BasicLimits Basic;
+            public IoCounters Io;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+        }
+        [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+        static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref ExtendedLimits info, int length);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+        [StructLayout(LayoutKind.Sequential)]
+        struct Accounting
+        {
+            public long TotalUserTime, TotalKernelTime, ThisPeriodTotalUserTime, ThisPeriodTotalKernelTime;
+            public uint TotalPageFaultCount, TotalProcesses, ActiveProcesses, TotalTerminatedProcesses;
+        }
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool QueryInformationJobObject(IntPtr job, int infoClass, out Accounting info, int length, IntPtr returned);
+
+        IntPtr job;
+
+        internal static ProcessTree Adopt(Process process)
+        {
+            IntPtr handle=CreateJobObject(IntPtr.Zero,null);
+            if (handle==IntPtr.Zero) return null;
+            var info=new ExtendedLimits();
+            info.Basic.LimitFlags=0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if (!SetInformationJobObject(handle,9,ref info,Marshal.SizeOf(typeof(ExtendedLimits))) ||
+                !AssignProcessToJobObject(handle,process.Handle)) { CloseHandle(handle); return null; }
+            return new ProcessTree {job=handle};
+        }
+
+        // Ends every process in the job and waits briefly until they are gone, so their
+        // handles on the project folder are released when this returns.
+        public void Dispose()
+        {
+            IntPtr handle=Interlocked.Exchange(ref job,IntPtr.Zero);
+            if (handle==IntPtr.Zero) return;
+            TerminateJobObject(handle,1);
+            var clock=Stopwatch.StartNew();
+            Accounting info;
+            while (clock.ElapsedMilliseconds<3000 &&
+                QueryInformationJobObject(handle,1,out info,Marshal.SizeOf(typeof(Accounting)),IntPtr.Zero) &&
+                info.ActiveProcesses>0)
+                Thread.Sleep(25);
+            CloseHandle(handle);
         }
     }
 }

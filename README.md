@@ -1,4 +1,4 @@
-# GIDE 1.1.0
+# GIDE 1.1.1
 
 GIDE runs a coding assistant on your Windows PC with [llama.cpp](https://github.com/ggml-org/llama.cpp) and a local model. It can write into the project folder you select.
 
@@ -222,6 +222,19 @@ Output: `releases\1.0.0\GIDE-Setup-1.0.0.exe`
 
 ## Changelog
 
+### v1.1.1
+- **New look**: a borderless three-pane window with a custom title bar, an icon rail (Explorer, Search, Git, Run, Terminal), file tabs, a Welcome page and an Assistant panel with a model picker.
+- **Model Manager redesign**: models are shown as selectable cards with Recommended and Downloaded badges, hardware is shown as chips, and downloads show an animated progress bar. The layout follows display scaling.
+- **Correct GPU memory**: VRAM detection through DirectX never worked because the interop declarations were wrong, so GIDE fell back to WMI, which stops at 4 GB. Cards with more memory (for example 12 GB) are now reported correctly and get matching model recommendations.
+- **Explorer fix**: opening a folder while Explorer was hidden left the tree on "Loading...".
+- **Language servers and the debugger stop completely**: helper processes such as tsserver and Pyright workers used to keep running after a server was stopped. They now run in a job object that ends them all, including when GIDE exits or crashes.
+- **Title bar fix**: the minimize, maximize and close buttons were in reverse order.
+- **Tests**: the live model check no longer fails when the small test model answers a reasoning question wrong; it checks that GIDE starts the model, gets text back and shuts it down.
+
+### v1.1.0
+- Editor with tabs, syntax highlighting, autocomplete, project search and Quick Open.
+- Language servers for C#, Python, JavaScript and TypeScript, .NET debugging, an interactive ConPTY terminal and Git staging, diffs and commits.
+- Multi-step local agent with change previews and approval.
 ### v1.0.0
 - **GPU acceleration for all vendors**: NVIDIA (CUDA), AMD (Vulkan), and Intel Arc (Vulkan) GPUs are now auto-detected and used for inference. Previously only NVIDIA CUDA was supported.
 - **Smart GPU offloading**: Layer count is calculated proportionally based on available VRAM vs model size instead of blindly offloading everything.

@@ -657,7 +657,7 @@ namespace GIDE
                 {
                     if (!string.IsNullOrEmpty(e.Data))
                     {
-                        Console.WriteLine("  [Server Error] " + e.Data);
+                        Console.WriteLine("  [llama.cpp] " + e.Data);
                         if (errorBuffer.Length < 2000)
                             errorBuffer.AppendLine(e.Data);
                     }

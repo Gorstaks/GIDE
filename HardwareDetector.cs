@@ -8,9 +8,14 @@ namespace GIDE
     /// <summary>
     /// DXGI Adapter memory structure for accurate VRAM detection
     /// </summary>
-    [StructLayout(LayoutKind.Sequential)]
+    // Must match dxgi.h exactly. The adapter name comes first; without it every
+    // later field is read from the wrong offset. SIZE_T fields are 8 bytes in this
+    // x64-only build.
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct DXGI_ADAPTER_DESC
     {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Description;
         public uint VendorId;
         public uint DeviceId;
         public uint SubSysId;
@@ -25,6 +30,12 @@ namespace GIDE
     [ComImport, Guid("2411e7e1-12ac-4ccf-bd14-9798e8534dc0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IDXGIFactory1
     {
+        // IDXGIObject: COM interfaces must list inherited methods first, in vtable order.
+        [PreserveSig] int SetPrivateData(ref Guid name, uint size, IntPtr data);
+        [PreserveSig] int SetPrivateDataInterface(ref Guid name, IntPtr unknown);
+        [PreserveSig] int GetPrivateData(ref Guid name, ref uint size, IntPtr data);
+        [PreserveSig] int GetParent(ref Guid riid, out IntPtr parent);
+        // IDXGIFactory
         void EnumAdapters(uint Adapter, out IDXGIAdapter1 ppAdapter);
         void MakeWindowAssociation(IntPtr WindowHandle, uint Flags);
         void GetWindowAssociation(out IntPtr pWindowHandle);
@@ -37,10 +48,16 @@ namespace GIDE
     [ComImport, Guid("29038f61-3839-4626-91fd-086879011a05"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IDXGIAdapter1
     {
+        // IDXGIObject
+        [PreserveSig] int SetPrivateData(ref Guid name, uint size, IntPtr data);
+        [PreserveSig] int SetPrivateDataInterface(ref Guid name, IntPtr unknown);
+        [PreserveSig] int GetPrivateData(ref Guid name, ref uint size, IntPtr data);
+        [PreserveSig] int GetParent(ref Guid riid, out IntPtr parent);
+        // IDXGIAdapter
         void EnumOutputs(uint Output, out object ppOutput);
         void GetDesc(out DXGI_ADAPTER_DESC pDesc);
         void CheckInterfaceSupport(ref Guid InterfaceName, out long pUMDVersion);
-        void GetDesc1(out DXGI_ADAPTER_DESC pDesc);
+        [PreserveSig] int GetDesc1(IntPtr pDesc);
     }
 
     public static class HardwareDetector
@@ -176,7 +193,7 @@ namespace GIDE
 
                         var gpu = new GPUInfo
                         {
-                            Name = GetAdapterName(desc.VendorId, desc.DeviceId),
+                            Name = String.IsNullOrWhiteSpace(desc.Description) ? GetAdapterName(desc.VendorId, desc.DeviceId) : desc.Description.Trim(),
                             DedicatedVRAM = desc.DedicatedVideoMemory,
                             SharedVRAM = desc.SharedSystemMemory,
                             VendorId = desc.VendorId,
@@ -214,6 +231,9 @@ namespace GIDE
                                     vram = Convert.ToUInt64(adapterRam);
                             }
                             catch { }
+                            // AdapterRAM is 32-bit and stops at 4 GB. The driver's registry value is 64-bit.
+                            ulong registry = GetVramFromRegistry(name);
+                            if (registry > vram) vram = registry;
 
                             gpus.Add(new GPUInfo
                             {
