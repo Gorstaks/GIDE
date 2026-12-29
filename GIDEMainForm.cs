@@ -355,7 +355,7 @@ namespace GIDE
                 Font = Theme.Font(8.5f)
             };
 
-            projectTree = new TreeView
+            projectTree = new NavTree
             {
                 Dock = DockStyle.Fill,
                 BackColor = Theme.BgMid,
@@ -367,11 +367,11 @@ namespace GIDE
                 ImageList = CreateFileIcons()
             };
             projectTree.NodeMouseDoubleClick += ProjectTree_NodeMouseDoubleClick;
-            Theme.DarkScroll(projectTree);
             projectTree.ItemHeight = 25;
             projectTree.BeforeExpand += ProjectTree_BeforeExpand;
 
-            projectPanel.Controls.Add(projectTree);
+            // Slim navy scrollbar over the tree; the native one only comes in light or near-black.
+            projectPanel.Controls.Add(new SlimScrollHost(projectTree) { Dock = DockStyle.Fill });
             projectPanel.Controls.Add(explorerHeader);
             projectPathLabel.Visible=false;
             projectPanel.Controls.Add(projectPathLabel);
@@ -406,7 +406,7 @@ namespace GIDE
             ToolStripMenuItem helpMenu = new ToolStripMenuItem("Help");
             helpMenu.DropDownItems.Add("About GIDE", null, (s, e) =>
             {
-                MessageBox.Show("GIDE 1.1.2 - Local AI Workspace\n\n" +
+                MessageBox.Show("GIDE 1.1.3 - Local AI Workspace\n\n" +
                     "100% Free - No API Keys - Local Processing\n\n" +
                     "Uses Qwen3 models via llama.cpp",
                     "About GIDE", MessageBoxButtons.OK, MessageBoxIcon.Information);

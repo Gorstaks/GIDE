@@ -1,4 +1,4 @@
-# GIDE 1.1.2
+# GIDE 1.1.3
 
 GIDE runs a coding assistant on your Windows PC with [llama.cpp](https://github.com/ggml-org/llama.cpp) and a local model. It can write into the project folder you select.
 
@@ -221,6 +221,9 @@ Output: `releases\1.0.0\GIDE-Setup-1.0.0.exe`
 ---
 
 ## Changelog
+
+### v1.1.3
+- **Themed Explorer scrollbar**: the Explorer now has a slim purple-to-cyan scrollbar that widens on hover, instead of the black Windows one. Drag it, click the track to page, or use the mouse wheel. Long file names no longer add a horizontal scrollbar.
 
 ### v1.1.2
 - **Fixed garbled buttons**: buttons drew on top of each other's text and icons because they never cleared the shared drawing buffer.
