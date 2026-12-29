@@ -14,6 +14,7 @@ namespace GIDE
     /// </summary>
     public class GIDESettingsForm : Form
     {
+        public string SelectedModelId { get; private set; }
         private ListView modelListView;
         private Label hardwareInfoLabel;
         private ProgressBar downloadProgressBar;
@@ -44,7 +45,6 @@ namespace GIDE
             public int MinRamGB { get; set; }
             public int MinVramGB { get; set; }
             public string DownloadUrl { get; set; }
-            public string Filename { get; set; }
             public bool IsDownloaded { get; set; }
             public bool IsRecommended { get; set; }
         }
@@ -54,7 +54,21 @@ namespace GIDE
             _hardware = HardwareDetector.GetHardwareInfo();
             InitializeAvailableModels();
             InitializeComponent();
+            Style(this);
             RefreshModelList();
+        }
+
+        static void Style(Control parent)
+        {
+            parent.BackColor=parent is Button ? Theme.BgPanel : Theme.BgDeep;
+            parent.ForeColor=Theme.Text;
+            if (parent is Button) {
+                var button=(Button)parent;
+                button.FlatStyle=FlatStyle.Flat;
+                button.FlatAppearance.BorderColor=Theme.Border;
+                button.FlatAppearance.MouseOverBackColor=Theme.BgPanelHi;
+            }
+            foreach (Control child in parent.Controls) Style(child);
         }
 
         private void InitializeComponent()
@@ -201,16 +215,15 @@ namespace GIDE
             {
                 new FreeModelInfo
                 {
-                    Id = "qwen3-30b-awq",
-                    Name = "Qwen3 30B AWQ",
+                    Id = "qwen3-30b-a3b",
+                    Name = "Qwen3 30B A3B",
                     Description = "Best quality coding. Large context window. Best for complex projects.",
                     Size = "~18 GB",
                     SizeBytes = 18L * 1024 * 1024 * 1024,
                     MinRamGB = 32,
                     MinVramGB = 12,
                     MinRequirements = "32GB RAM or 12GB VRAM",
-                    Filename = "qwen3-30b-awq-q4_0.gguf",
-                    DownloadUrl = "https://huggingface.co/Qwen/Qwen3-30B-AWQ-GGUF/resolve/main/qwen3-30b-awq-q4_0.gguf"
+                    DownloadUrl = ModelManager.GetModelInfo("qwen3-30b-a3b").HuggingFaceUrl
                 },
                 new FreeModelInfo
                 {
@@ -222,8 +235,7 @@ namespace GIDE
                     MinRamGB = 16,
                     MinVramGB = 8,
                     MinRequirements = "16GB RAM or 8GB VRAM",
-                    Filename = "qwen3-14b-q4_k_m.gguf",
-                    DownloadUrl = "https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/main/qwen3-14b-q4_k_m.gguf"
+                    DownloadUrl = ModelManager.GetModelInfo("qwen3-14b").HuggingFaceUrl
                 },
                 new FreeModelInfo
                 {
@@ -235,8 +247,7 @@ namespace GIDE
                     MinRamGB = 8,
                     MinVramGB = 0,
                     MinRequirements = "8GB RAM",
-                    Filename = "qwen3-8b-q4_k_m.gguf",
-                    DownloadUrl = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/qwen3-8b-q4_k_m.gguf"
+                    DownloadUrl = ModelManager.GetModelInfo("qwen3-8b").HuggingFaceUrl
                 },
                 new FreeModelInfo
                 {
@@ -248,8 +259,7 @@ namespace GIDE
                     MinRamGB = 4,
                     MinVramGB = 0,
                     MinRequirements = "4GB RAM",
-                    Filename = "qwen3-4b-q4_k_m.gguf",
-                    DownloadUrl = "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/qwen3-4b-q4_k_m.gguf"
+                    DownloadUrl = ModelManager.GetModelInfo("qwen3-4b").HuggingFaceUrl
                 }
             };
         }
@@ -289,7 +299,7 @@ namespace GIDE
                 model.IsDownloaded = File.Exists(modelPath);
 
                 // Check if recommended
-                bool canRun = ramGB >= model.MinRamGB || vramGB >= model.MinVramGB;
+                bool canRun = ramGB >= model.MinRamGB || (model.MinVramGB>0 && vramGB >= model.MinVramGB);
                 model.IsRecommended = canRun && (model.Id == GetRecommendedModelId());
 
                 string status = model.IsDownloaded ? "[Downloaded]" : (canRun ? "[Available]" : "[Need RAM]");
@@ -307,12 +317,13 @@ namespace GIDE
 
                 if (model.IsRecommended)
                 {
-                    item.BackColor = Color.LightGreen;
+                    item.BackColor = Theme.BgPanelHi;
+                    item.ForeColor = Theme.AiBubble;
                     item.Font = new Font(modelListView.Font, FontStyle.Bold);
                 }
                 else if (model.IsDownloaded)
                 {
-                    item.BackColor = Color.LightYellow;
+                    item.BackColor = Theme.BgPanel;
                 }
                 else if (!canRun)
                 {
@@ -524,6 +535,7 @@ namespace GIDE
                     Directory.CreateDirectory(dir);
 
                 File.WriteAllText(configPath, json);
+                SelectedModelId=model.Id;
 
                 statusLabel.Text = "Selected: " + model.Name + " - Restart GIDE to use this model.";
                 statusLabel.ForeColor = Color.Green;
@@ -543,7 +555,7 @@ namespace GIDE
                 return;
             }
             statusLabel.Text = text;
-            statusLabel.ForeColor = Color.Black;
+            statusLabel.ForeColor = Theme.Text;
         }
 
         private void SetProgress(int percent)

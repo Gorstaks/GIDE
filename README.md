@@ -1,4 +1,4 @@
-# GIDE
+# GIDE 1.1.0
 
 GIDE runs a coding assistant on your Windows PC with [llama.cpp](https://github.com/ggml-org/llama.cpp) and a local model. It can write into the project folder you select.
 
@@ -7,6 +7,54 @@ GIDE runs a coding assistant on your Windows PC with [llama.cpp](https://github.
 Model inference happens locally. The initial runtime and model downloads require network access, and any tools you run have their own permissions. Model size, available memory and GPU support determine speed.
 
 [Installation](#installation) · [First launch](#first-launch) · [Tool reference](#tool-reference) · [Data and privacy](#data--privacy)
+
+## Editor
+
+Open a folder with Ctrl+K and double-click a file in Explorer. Ctrl+B toggles Explorer and Ctrl+J toggles chat. Drag the divider to resize chat.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+N / Ctrl+O | Create or open a file |
+| Ctrl+S / Ctrl+Shift+S | Save or save as |
+| Ctrl+W | Close the current tab |
+| Ctrl+F / F3 | Find text or jump to the next match |
+| Ctrl+L | Add the selection or current document to the chat draft, up to 12,000 characters |
+| Ctrl+Shift+R | Reload the current file from disk |
+| Ctrl+P / Ctrl+Shift+F | Find files by name or search text on disk |
+| Ctrl+Space | Request language server completions or suggest identifiers from open tabs |
+| F12 / Ctrl+Shift+I | Go to definition or inspect a symbol |
+| Ctrl+Shift+M | Read compiler diagnostics |
+| F9 / F5 | Toggle breakpoint or launch and continue |
+| F10 / F11 / Shift+F11 | Step over, into or out of a method |
+| Ctrl+Alt+P / Shift+F5 | Pause or stop debugging |
+| Ctrl+Alt+Space | Preview a local AI insertion at the cursor or replace the selection |
+| Ctrl+backtick | Open the integrated PowerShell pane |
+| Ctrl+Shift+G | Open Git status, diffs, staging, commits and recent history |
+
+The editor supports UTF-8 text up to 2 MiB. Saving normalizes mixed line endings. Syntax colors use patterns for common programming languages. Search lists up to 200 hits. The editor checks for disk changes before overwriting a file.
+
+**Agent mode** allows up to six model calls per request. Uncheck Agent for one response. The assistant can read project files and list directories. File operations require individual review. Rejecting a change stops the loop and keeps earlier approved edits. Save open edits first. Clean tabs refresh after approved changes. Agent files are limited to 256 KiB and reads return the first 8,000 characters. Stop takes effect after the current model call. AI completion changes the editor buffer only.
+
+**Terminal and Git** use your local Windows account. The interactive terminal uses Windows ConPTY, WebView2 and locally bundled xterm.js. Drag the divider to resize it. Hide keeps the shell alive. Restart closes the shell and starts a fresh session. On machines without the required runtime the pane falls back to line mode. Git requires Git for Windows on PATH. Stage all covers the project folder and excludes the root chat history. Review Staged before committing. A commit includes everything staged in the repository, including changes staged outside GIDE.
+
+## Code intelligence and debugging
+
+Use only trusted projects, build scripts, servers and debug targets. Opening a project in a language server can run project-specific build logic.
+
+1. Install a compatible .NET SDK. The full integration suite was verified on Windows x64 with .NET 11. Run `.\setup-tools.ps1` from the source directory or installed application directory to provision csharp-ls, NetCoreDbg and dotnet-coverage. The script downloads tools into `dist\tools` for source builds or `%LOCALAPPDATA%\GIDE\tools` for installed copies.
+2. Open a trusted project, open a saved source file and select **Code > Start language server**. The setup script provides C# (csharp-ls), Python (Pyright), JavaScript and TypeScript (typescript-language-server), including JSX and TSX. A private Node runtime is included in the tool setup. GIDE sends open buffers of the active extension and subsequent changes to the local server. Restart the server to change extensions.
+3. Build your application in the terminal with `dotnet build -c Debug`. Click the editor gutter to set a breakpoint. Press F5 and choose the built .NET DLL with its matching portable PDB. The debugger uses the last build on disk. Save and rebuild after edits.
+4. The Debug pane shows the stack, locals and program output. Enter an expression in the bottom field while paused to evaluate it. Evaluations can run code. A program launched with no breakpoints stops at entry. Debug targets use the adapter's internal console, separate from the interactive terminal.
+
+For another stdio language server, set `GIDE_LSP_<EXT>` to an absolute executable path before launching GIDE. For example, use `GIDE_LSP_PY`, `GIDE_LSP_PY_ID=python` and optionally `GIDE_LSP_PY_ARGS`. The client uses full-text sync, standard completion items and push diagnostics. Other servers and adapters may need additional capabilities. `GIDE_DAP` and `GIDE_DAP_ARGS` override the default CoreCLR adapter and its startup arguments.
+
+## Testing
+
+Run `test.cmd` from the repository root on Windows with .NET Framework 4.8, Windows PowerShell and Git installed. It builds a separate test executable in `dist` and returns a nonzero exit code on failure. The tests use temporary files, a disposable Git repository, a real PowerShell process and scripted model replies. Set `GIDE_PREVIEW=1` for an extra offscreen layout check.
+
+The first build runs `terminal-deps.ps1` to fetch and verify pinned WebView2 and xterm.js packages. Keep the adjacent DLL, CSS and JS files with the executable. Install Microsoft Edge WebView2 Runtime for the embedded terminal. After provisioning the developer tools, `test.cmd full` adds real LSP, DAP and interactive terminal checks. The sample project targets net11.0 unless you set `GIDE_TEST_TFM`. Run `.\coverage.ps1` for the full suite with instrumentation. It writes Cobertura XML and a method-by-method CSV with missed line numbers under `dist`. Counts include compiler-generated methods and exclude test sources.
+
+For manual verification, download a model, request an insertion with Ctrl+Alt+Space, review it and undo it. Ask Agent to read and patch a sample file. Reject once and verify the file is unchanged, then approve and inspect the Git diff. Model downloads, real inference, interactive dialogs, installer behavior and hardware acceleration require separate verification.
 
 ## Features
 
@@ -116,10 +164,10 @@ Click **Download** to download a model. Progress is shown in the status bar.
 1. GIDE starts a local `llama-server` process (llama.cpp) with your selected model.
 2. Your messages are sent to the local server via the OpenAI-compatible `/v1/chat/completions` API.
 3. The model generates a response locally (timeout: 30 minutes for large contexts).
-4. Tool calls (`<<<TOOL:WRITE>>>`, `<<<TOOL:PATCH>>>`, `<<<TOOL:DELETE>>>`, `<<<TOOL:RENAME>>>`, `<<<TOOL:RUN>>>`) are parsed from the response.
-5. If the model used markdown instead of tool markers, GIDE auto-converts or nudges the model to reformat.
-6. A confirmation dialog shows proposed changes - user approves or rejects.
-7. Approved changes are written to disk atomically (temp file + rename).
+4. The desktop app parses explicit tool markers. Plain Markdown remains in chat.
+5. Agent mode returns tool results to the model for the next step.
+6. A review window shows proposed file changes for approval or rejection.
+7. Approved writes and patches use a temporary file followed by replacement or rename.
 8. Qwen3 `<think>` blocks are automatically stripped from the output.
 
 ---
@@ -133,7 +181,7 @@ Click **Download** to download a model. Progress is shown in the status bar.
 | `READ` | View file contents | Path |
 | `DELETE` | Remove a file or directory | Path |
 | `RENAME` | Move or rename a file | Old path + new path |
-| `RUN` | Execute a shell command | Command string |
+| `RUN` | Disabled in the desktop agent. Use Terminal to run your own commands. | Console mode only |
 | `LIST` | List directory contents | Path |
 
 The model chooses the right tool automatically. PATCH is used for small edits (saves tokens), WRITE for new files or major rewrites.
@@ -239,7 +287,8 @@ See [LICENSE](LICENSE).
 
 ## Release and build dependencies
 
-- **Dependencies:** Windows, .NET Framework 4.8 compiler/build tools, and Inno Setup 6 for the installer. No external API key or NuGet restore is needed to compile GIDE; llama.cpp and models are downloaded by the app at runtime.
+- **Dependencies:** Windows x64, .NET Framework 4.8, Windows PowerShell, tar (Windows or Git for Windows), and Inno Setup 6 or 7 for the installer. The first build fetches pinned terminal packages from NuGet and npm. The app downloads llama.cpp and models separately.
+- **Preview build:** run `build.cmd preview` to build `dist\GIDE.exe` and `dist\GIDE-Setup-Preview.exe` without replacing the release installer. The installer includes the terminal assets and optional tool setup script. Run that script as your regular user after installation to add the C# language server and debugger.
 - **Version:** update the `VERSION` value in `build.cmd`.
 - **Build:** run `build.cmd < nul` from Command Prompt at the repository root to answer its interactive prompt; the installer is written beneath `releases\<version>`.
 - **Publish manually:** authenticate `gh` with `gh auth login`, then run `gh release create v<VERSION> <path-to-GIDE-installer.exe> --title "GIDE <VERSION>" --generate-notes`; alternatively create the tag/release in GitHub and upload the installer. Check workflow triggers before publishing manually.

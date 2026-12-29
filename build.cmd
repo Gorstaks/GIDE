@@ -8,7 +8,7 @@ echo ================================================
 echo.
 
 set CSC="C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-set VERSION=1.0.0
+set VERSION=1.1.0
 set OUTPUT=dist\GIDE.exe
 
 if not exist %CSC% (
@@ -18,10 +18,15 @@ if not exist %CSC% (
 )
 
 if not exist dist mkdir dist
+if not exist dist\addon-fit.js powershell.exe -NoProfile -File "%~dp0terminal-deps.ps1"
+if errorlevel 1 exit /b 1
 
 echo [+] Compiling GIDE.exe...
 
 %CSC% /target:winexe /out:%OUTPUT% /optimize+ /platform:x64 ^
+    /win32icon:GIDE.ico ^
+    /reference:dist\Microsoft.Web.WebView2.Core.dll ^
+    /reference:dist\Microsoft.Web.WebView2.WinForms.dll ^
     /reference:System.dll ^
     /reference:System.Core.dll ^
     /reference:System.Net.Http.dll ^
@@ -42,6 +47,14 @@ echo [+] Compiling GIDE.exe...
     RuntimeDependencyManager.cs ^
     UI.cs ^
     GIDESettingsForm.cs ^
+    Workspace.cs ^
+    Agent.cs ^
+    Workbench.cs ^
+    Protocol.cs ^
+    Language.cs ^
+    Debugger.cs ^
+    NativeTerminal.cs ^
+    CodeEditor.cs ^
     GIDEMainForm.cs
 
 if %ERRORLEVEL% NEQ 0 (
@@ -73,6 +86,10 @@ if not defined ISCC (
     exit /b 1
 )
 
+if /i "%~1"=="preview" (
+    %ISCC% /O"%CD%\dist" /FGIDE-Setup-Preview Installer\setup.iss
+    exit /b
+)
 %ISCC% Installer\setup.iss
 if %ERRORLEVEL% NEQ 0 (
     echo.

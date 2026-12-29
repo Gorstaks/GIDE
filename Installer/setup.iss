@@ -2,7 +2,7 @@
 ; Requires InnoSetup 6.x or 7.x
 
 #define MyAppName "GIDE"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Gorstak"
 #define MyAppURL "https://github.com/Gorstaks/GIDE"
 #define MyAppExeName "GIDE.exe"
@@ -36,15 +36,22 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "addtopath"; Description: "Add GIDE to system PATH"; GroupDescription: "System:"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\GIDE"; ValueType: string; ValueName: ""; ValueData: "Run GIDE here"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\GIDE"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\GIDE.ico,0"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\GIDE\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --dir ""%1"""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Directory\shell\GIDE"; ValueType: string; ValueName: ""; ValueData: "Run GIDE here"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\shell\GIDE"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\GIDE.ico,0"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Directory\shell\GIDE\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --dir ""%1"""; Flags: uninsdeletevalue
 
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\GIDE"; ValueType: string; ValueName: ""; ValueData: "Run GIDE here"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\GIDE"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\GIDE.ico,0"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\GIDE\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --dir ""%V"""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\GIDE"; ValueType: string; ValueName: ""; ValueData: "Run GIDE here"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\GIDE"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\GIDE.ico,0"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\GIDE\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --dir ""%V"""; Flags: uninsdeletevalue
 
 [Files]
+Source: "..\setup-tools.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Microsoft.Web.WebView2.*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\*-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\xterm.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\xterm.css"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\addon-fit.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\GIDE.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\GIDE.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion

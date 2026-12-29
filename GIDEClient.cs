@@ -48,7 +48,8 @@ namespace GIDE
                 long ramGB = (long)(hardware.TotalRAM / (1024 * 1024 * 1024));
                 long vramGB = hardware.BestGPU != null ? (long)(hardware.BestGPU.DedicatedVRAM / (1024 * 1024 * 1024)) : 0;
 
-                bool canRunSaved = ramGB >= savedModelInfo.MinRamGB || vramGB >= savedModelInfo.MinVramGB;
+                bool canRunSaved = ramGB >= savedModelInfo.MinRamGB ||
+                    (savedModelInfo.MinVramGB>0 && vramGB >= savedModelInfo.MinVramGB);
 
                 if (canRunSaved)
                 {
@@ -100,6 +101,10 @@ namespace GIDE
                 }
             }
             _modelRecommendation = model;
+            if (model!=null) {
+                CurrentModel=model.ModelId;
+                CurrentModelDisplayName=model.DisplayName;
+            }
         }
 
         public bool InitializeLocalEngine()
@@ -194,7 +199,7 @@ namespace GIDE
         {
             Console.WriteLine("  Current model: " + CurrentModelDisplayName);
             Console.WriteLine("  Model ID: " + CurrentModel);
-            Console.WriteLine("  Context length: " + _modelRecommendation.ContextLength + " tokens");
+            if (_modelRecommendation!=null) Console.WriteLine("  Context length: " + _modelRecommendation.ContextLength + " tokens");
             Console.WriteLine("  Engine: " + (_localEngine != null ? "Running" : "Not initialized"));
         }
 

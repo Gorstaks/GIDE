@@ -467,10 +467,10 @@ namespace GIDE
                 };
             }
 
-            // Non-DLL error (e.g., binary not found) - not our problem here
+            // Initialization already provisioned the binary. Report a missing file before launch.
             if (validationError.StartsWith("llama-server.exe not found"))
             {
-                return new DependencyResult { Success = true, Message = "Server binary not yet downloaded." };
+                return new DependencyResult { Success = false, Message = validationError };
             }
 
             // Unknown error

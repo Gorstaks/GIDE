@@ -7,36 +7,27 @@ using System.Windows.Forms;
 namespace GIDE
 {
     /// <summary>
-    /// Centralized theme - Chrome-dark inspired, matching GBrowser.
+    /// Shared DriversGet-inspired palette and typography.
     /// </summary>
     public static class Theme
     {
-        // Backgrounds (Chrome-dark)
-        public static readonly Color BgDeep      = Color.FromArgb(32, 33, 36);    // root form / title bar
-        public static readonly Color BgMid       = Color.FromArgb(40, 41, 45);    // side panels
-        public static readonly Color BgPanel     = Color.FromArgb(53, 54, 58);    // cards / toolbar
-        public static readonly Color BgPanelHi   = Color.FromArgb(68, 71, 76);    // hover on cards
-        public static readonly Color BgInput     = Color.FromArgb(41, 42, 45);    // input field
-        public static readonly Color BgStatus    = Color.FromArgb(32, 33, 36);    // status bar
-
-        // Accent (blue, matching GBrowser)
-        public static readonly Color Accent      = Color.FromArgb(138, 180, 248); // primary blue
-        public static readonly Color AccentHi    = Color.FromArgb(168, 199, 250); // hover
-        public static readonly Color AccentLo    = Color.FromArgb(100, 150, 230); // pressed
-
-        // Text
-        public static readonly Color Text        = Color.FromArgb(255, 255, 255);
-        public static readonly Color TextDim     = Color.FromArgb(180, 184, 190);
-        public static readonly Color TextFaint   = Color.FromArgb(128, 134, 142);
-
-        // Borders / dividers
-        public static readonly Color Border      = Color.FromArgb(60, 64, 67);
-        public static readonly Color BorderSoft  = Color.FromArgb(48, 51, 54);
-
-        // Semantic
-        public static readonly Color UserBubble  = Color.FromArgb(138, 180, 248); // blue
-        public static readonly Color AiBubble    = Color.FromArgb(129, 201, 149); // green
-        public static readonly Color ErrorBubble = Color.FromArgb(242, 139, 130); // soft red
+        public static readonly Color BgDeep = ColorTranslator.FromHtml("#11162C");
+        public static readonly Color BgMid = ColorTranslator.FromHtml("#0D1122");
+        public static readonly Color BgPanel = ColorTranslator.FromHtml("#1B2142");
+        public static readonly Color BgPanelHi = ColorTranslator.FromHtml("#252C54");
+        public static readonly Color BgInput = ColorTranslator.FromHtml("#161B36");
+        public static readonly Color BgStatus = ColorTranslator.FromHtml("#0D1122");
+        public static readonly Color Accent = ColorTranslator.FromHtml("#2DD4F0");
+        public static readonly Color AccentHi = ColorTranslator.FromHtml("#91EBFF");
+        public static readonly Color AccentLo = ColorTranslator.FromHtml("#6C7BFF");
+        public static readonly Color Text = ColorTranslator.FromHtml("#E9ECFA");
+        public static readonly Color TextDim = ColorTranslator.FromHtml("#A3ACD0");
+        public static readonly Color TextFaint = ColorTranslator.FromHtml("#8893BE");
+        public static readonly Color Border = ColorTranslator.FromHtml("#2C345F");
+        public static readonly Color BorderSoft = ColorTranslator.FromHtml("#252C54");
+        public static readonly Color UserBubble = ColorTranslator.FromHtml("#91A0FF");
+        public static readonly Color AiBubble = ColorTranslator.FromHtml("#3DDC97");
+        public static readonly Color ErrorBubble = ColorTranslator.FromHtml("#FF6B6B");
 
         public static readonly string FontFamily      = "Segoe UI Variable";
         public static readonly string FontFamilyMono  = "Cascadia Mono";
@@ -222,12 +213,22 @@ namespace GIDE
     /// </summary>
     public class RoundedButton : Button
     {
+        public string Shortcut {get;set;}
         private int _radius = 12;
         private Color _hoverColor = Color.Empty;
         private Color _pressColor = Color.Empty;
         private Color _borderColor = Color.Empty;
         private int _borderWidth = 0;
         private bool _hover = false;
+        private float hoverAmount;
+        private readonly Timer transition = new Timer { Interval = 15 };
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) transition.Dispose();
+            base.Dispose(disposing);
+        }
+        private Size regionSize;
         private bool _press = false;
 
         public int Radius
@@ -262,6 +263,15 @@ namespace GIDE
 
         public RoundedButton()
         {
+            transition.Tick += delegate {
+                float target = _hover ? 1f : 0f;
+                hoverAmount += (target - hoverAmount) * 0.26f;
+                if (Math.Abs(target - hoverAmount) < .02f || !SystemInformation.IsMenuAnimationEnabled) {
+                    hoverAmount = target;
+                    transition.Stop();
+                }
+                Invalidate();
+            };
             SetStyle(ControlStyles.AllPaintingInWmPaint
                    | ControlStyles.OptimizedDoubleBuffer
                    | ControlStyles.UserPaint
@@ -278,11 +288,11 @@ namespace GIDE
 
         protected override void OnMouseEnter(EventArgs e)
         {
-            _hover = true; Invalidate(); base.OnMouseEnter(e);
+            _hover = true; transition.Start(); base.OnMouseEnter(e);
         }
         protected override void OnMouseLeave(EventArgs e)
         {
-            _hover = false; _press = false; Invalidate(); base.OnMouseLeave(e);
+            _hover = false; _press = false; transition.Start(); base.OnMouseLeave(e);
         }
         protected override void OnMouseDown(MouseEventArgs mevent)
         {
@@ -305,13 +315,16 @@ namespace GIDE
                 fill = Color.FromArgb(180, BackColor);
             else if (_press && _pressColor != Color.Empty)
                 fill = _pressColor;
-            else if (_hover && _hoverColor != Color.Empty)
-                fill = _hoverColor;
+            else if (hoverAmount > 0 && _hoverColor != Color.Empty)
+                fill = Color.FromArgb(
+                    (int)(fill.R + (_hoverColor.R-fill.R)*hoverAmount),
+                    (int)(fill.G + (_hoverColor.G-fill.G)*hoverAmount),
+                    (int)(fill.B + (_hoverColor.B-fill.B)*hoverAmount));
 
             using (var path = RoundedDraw.Path(rect, _radius))
             {
                 // Clip to rounded shape so no corner artifacts appear
-                this.Region = new Region(path);
+                if (Region == null || regionSize != Size) { Region = new Region(path); regionSize = Size; }
 
                 using (var brush = new SolidBrush(fill))
                     g.FillPath(brush, path);
@@ -327,9 +340,16 @@ namespace GIDE
             }
 
             // Text
-            TextRenderer.DrawText(g, Text, Font, ClientRectangle,
+            bool left=TextAlign==ContentAlignment.MiddleLeft;
+            var area=ClientRectangle;
+            if (left) area.Inflate(-16,0);
+            if (!String.IsNullOrEmpty(Shortcut)) {
+                TextRenderer.DrawText(g,Shortcut,Font,area,Theme.TextDim,TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                area.Width-=TextRenderer.MeasureText(Shortcut,Font).Width+6;
+            }
+            TextRenderer.DrawText(g, Text, Font, area,
                 Enabled ? ForeColor : Color.FromArgb(160, ForeColor),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
+                (left?TextFormatFlags.Left:TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter
                 | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
     }

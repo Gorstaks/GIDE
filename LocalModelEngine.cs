@@ -287,12 +287,13 @@ namespace GIDE
                 using (var client = new WebClient())
                 {
                     client.Headers[HttpRequestHeader.UserAgent] = "GIDE";
-                    string json = client.DownloadString("https://api.github.com/repos/ggml-org/llama.cpp/releases/latest");
+                    string json = client.DownloadString("https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=5");
 
                     // Simple JSON parsing - find browser_download_url entries for win zips
                     var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
                     serializer.MaxJsonLength = int.MaxValue;
-                    var release = serializer.Deserialize<System.Collections.Generic.Dictionary<string, object>>(json);
+                    var releases = serializer.Deserialize<System.Collections.Generic.Dictionary<string, object>[]>(json);
+                    var release = Array.Find(releases,r=>r.ContainsKey("tag_name") && r["tag_name"].ToString().StartsWith("b"));
 
                     if (release == null || !release.ContainsKey("assets")) return null;
 
@@ -546,8 +547,8 @@ namespace GIDE
 
         private bool StartServer(string modelPath)
         {
-            // Kill any existing server on our port
-            KillExistingServer();
+            // Only stop a process owned by this engine. Other sessions keep their own port.
+            if (_serverProcess!=null) Shutdown();
 
             // Find a free port
             if (!IsPortAvailable(_port))
@@ -733,42 +734,6 @@ namespace GIDE
             }
         }
 
-        private void KillExistingServer()
-        {
-            try
-            {
-                // Find and kill any llama-server processes
-                foreach (var proc in Process.GetProcessesByName("llama-server"))
-                {
-                    try
-                    {
-                        proc.Kill();
-                        proc.WaitForExit(2000);
-                    }
-                    catch { }
-                }
-            }
-            catch { }
-
-            // Also check if something is using our port
-            try
-            {
-                foreach (var proc in Process.GetProcesses())
-                {
-                    try
-                    {
-                        // This is a simplified check - in practice we'd use netstat
-                        if (proc.ProcessName.ToLower().Contains("llama"))
-                        {
-                            proc.Kill();
-                            proc.WaitForExit(1000);
-                        }
-                    }
-                    catch { }
-                }
-            }
-            catch { }
-        }
 
         private object[] BuildMessagesArray(List<ChatMessage> messages, string systemPrompt)
         {
