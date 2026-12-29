@@ -11,6 +11,9 @@ namespace GIDE
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".gide", "models");
 
+        // Reason for the last failed download, shown in the window.
+        public static string LastError = "";
+
         public static string GetModelPath(string modelId)
         {
             return Path.Combine(ModelsDir, modelId + ".gguf");
@@ -23,6 +26,12 @@ namespace GIDE
         }
 
         public static bool EnsureModel(HardwareDetector.ModelRecommendation model)
+        {
+            return EnsureModel(model, null);
+        }
+
+        // report receives a one-line status for the window, about once a second.
+        public static bool EnsureModel(HardwareDetector.ModelRecommendation model, Action<string> report)
         {
             string modelPath = GetModelPath(model.ModelId);
 
@@ -42,10 +51,29 @@ namespace GIDE
                 }
             }
 
-            return DownloadModel(model);
+            return DownloadModel(model, report ?? delegate { });
         }
 
-        private static bool DownloadModel(HardwareDetector.ModelRecommendation model)
+        internal static string Describe(string name, long received, long total, double bytesPerSecond)
+        {
+            const double GB = 1024.0 * 1024 * 1024;
+            string text = "Downloading " + name + ": " + (received / GB).ToString("F1");
+            if (total > 0) text += " of " + (total / GB).ToString("F1") + " GB (" + (int)(100.0 * received / total) + "%)";
+            else text += " GB";
+            if (bytesPerSecond > 0) {
+                text += ", " + (bytesPerSecond / (1024 * 1024)).ToString("F0") + " MB/s";
+                if (total > received) {
+                    double minutes = (total - received) / bytesPerSecond / 60;
+                    text += minutes < 1 ? ", under a minute left" : ", about " + Math.Ceiling(minutes) + " min left";
+                }
+            }
+            return text;
+        }
+
+        // A connection that delivers nothing for this long is treated as dead.
+        internal static TimeSpan StallLimit = TimeSpan.FromSeconds(60);
+
+        private static bool DownloadModel(HardwareDetector.ModelRecommendation model, Action<string> report)
         {
             // Ensure models directory exists
             if (!Directory.Exists(ModelsDir))
@@ -53,6 +81,7 @@ namespace GIDE
 
             string modelPath = GetModelPath(model.ModelId);
             string tempPath = modelPath + ".tmp";
+            LastError = "";
 
             Console.WriteLine();
             Console.WriteLine("  === Downloading Model ===");
@@ -68,37 +97,55 @@ namespace GIDE
 
                 using (var client = new WebClient())
                 {
-                    // Progress reporting
-                    long lastBytes = 0;
-                    DateTime lastUpdate = DateTime.Now;
+                    long received = 0, total = 0, sampleBytes = 0;
+                    DateTime sampleTime = DateTime.UtcNow, lastData = DateTime.UtcNow;
+                    double speed = 0;
+                    Exception failure = null;
+                    bool stalled = false;
 
                     client.DownloadProgressChanged += (sender, e) =>
                     {
-                        // Update every 2 seconds
-                        if ((DateTime.Now - lastUpdate).TotalSeconds >= 2)
-                        {
-                            long bytesPerSecond = (e.BytesReceived - lastBytes) / 2;
-                            double percent = (double)e.BytesReceived / e.TotalBytesToReceive * 100;
-                            double mbps = (double)bytesPerSecond / (1024 * 1024);
-
-                            Console.Write("  Progress: " + percent.ToString("F1") + "% | " +
-                                         mbps.ToString("F1") + " MB/s    \r");
-
-                            lastBytes = e.BytesReceived;
-                            lastUpdate = DateTime.Now;
-                        }
+                        Interlocked.Exchange(ref received, e.BytesReceived);
+                        Interlocked.Exchange(ref total, e.TotalBytesToReceive);
                     };
+                    client.DownloadFileCompleted += (sender, e) => { if (e.Error != null && !e.Cancelled) failure = e.Error; };
 
-                    // Download to temp file first
-                    client.DownloadFileAsync(new Uri(model.HuggingFaceUrl), tempPath);
+                    report("Connecting to Hugging Face for " + model.DisplayName + "...");
+                    // WebClient raises its events on the starting thread's synchronization context.
+                    // This method blocks that thread below, so on a UI thread the events would never
+                    // run and a healthy download would look stalled. Start it without a context.
+                    var context = SynchronizationContext.Current;
+                    SynchronizationContext.SetSynchronizationContext(null);
+                    try { client.DownloadFileAsync(new Uri(model.HuggingFaceUrl), tempPath); }
+                    finally { SynchronizationContext.SetSynchronizationContext(context); }
 
-                    // Wait for completion
                     while (client.IsBusy)
                     {
-                        Thread.Sleep(100);
+                        Thread.Sleep(250);
+                        var now = DateTime.UtcNow;
+                        long got = Interlocked.Read(ref received);
+                        if (got > sampleBytes) lastData = now;
+                        double seconds = (now - sampleTime).TotalSeconds;
+                        if (seconds >= 1)
+                        {
+                            // Smooth the speed so the time estimate does not jump around.
+                            double current = (got - sampleBytes) / seconds;
+                            speed = speed == 0 ? current : speed * 0.8 + current * 0.2;
+                            sampleBytes = got; sampleTime = now;
+                            string line = Describe(model.DisplayName, got, Interlocked.Read(ref total), speed);
+                            report(line);
+                            Console.Write("  " + line + "    \r");
+                        }
+                        if (now - lastData > StallLimit && !stalled)
+                        {
+                            stalled = true;
+                            client.CancelAsync();
+                        }
                     }
 
-                    Console.WriteLine(); // New line after progress
+                    Console.WriteLine();
+                    if (stalled) throw new IOException("No data received for " + (int)StallLimit.TotalSeconds + " seconds. Check your connection and try again.");
+                    if (failure != null) throw failure;
 
                     // Check if download succeeded
                     if (!File.Exists(tempPath))
@@ -129,6 +176,7 @@ namespace GIDE
             }
             catch (Exception ex)
             {
+                LastError = ex.Message;
                 Console.WriteLine("   Download failed: " + ex.Message);
                 try
                 {

@@ -87,9 +87,10 @@ namespace GIDE
 
                 // Ensure model is downloaded
                 StatusMessage = "Checking model files...";
-                if (!ModelManager.EnsureModel(model))
+                if (!ModelManager.EnsureModel(model, line => StatusMessage = line))
                 {
-                    LastError = "Failed to download model: " + model.ModelId + ". Check internet connection.";
+                    LastError = "Failed to download model: " + model.ModelId + ". " +
+                        (String.IsNullOrEmpty(ModelManager.LastError) ? "Check internet connection." : ModelManager.LastError);
                     Console.WriteLine("   " + LastError);
                     return false;
                 }

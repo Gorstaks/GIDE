@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows.Forms;
 using System.Text;
@@ -22,6 +22,7 @@ namespace GIDE {
                                 window.CheckIntegration();
                                 window.CheckWire();
                                 window.CheckBackend();
+                                window.CheckDownload();
                                 if (Environment.GetEnvironmentVariable("GIDE_FULL")=="1") window.CheckServices();
                                 Console.WriteLine(window.checks+" assertions passed");
                             } catch (Exception ex) { failure=ex; }

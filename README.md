@@ -1,4 +1,4 @@
-# GIDE 1.1.3
+# GIDE 1.1.4
 
 GIDE runs a coding assistant on your Windows PC with [llama.cpp](https://github.com/ggml-org/llama.cpp) and a local model. It can write into the project folder you select.
 
@@ -221,6 +221,11 @@ Output: `releases\1.0.0\GIDE-Setup-1.0.0.exe`
 ---
 
 ## Changelog
+
+### v1.1.4
+- **Model download progress**: the first-run model download now shows its progress in the status bar, for example "Downloading Qwen3 30B: 7.5 of 17.3 GB (43%), 25 MB/s, about 7 min left". It used to say "Checking model files..." for the whole download.
+- **Stalled downloads fail clearly**: if no data arrives for 60 seconds, the download stops with that reason instead of waiting forever.
+- **Fixed false stalls**: a download started from the window thread never received its progress events and would have been treated as stalled.
 
 ### v1.1.3
 - **Themed Explorer scrollbar**: the Explorer now has a slim purple-to-cyan scrollbar that widens on hover, instead of the black Windows one. Drag it, click the track to page, or use the mouse wheel. Long file names no longer add a horizontal scrollbar.

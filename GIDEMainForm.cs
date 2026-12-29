@@ -406,7 +406,7 @@ namespace GIDE
             ToolStripMenuItem helpMenu = new ToolStripMenuItem("Help");
             helpMenu.DropDownItems.Add("About GIDE", null, (s, e) =>
             {
-                MessageBox.Show("GIDE 1.1.3 - Local AI Workspace\n\n" +
+                MessageBox.Show("GIDE 1.1.4 - Local AI Workspace\n\n" +
                     "100% Free - No API Keys - Local Processing\n\n" +
                     "Uses Qwen3 models via llama.cpp",
                     "About GIDE", MessageBoxButtons.OK, MessageBoxIcon.Information);
