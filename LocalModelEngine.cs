@@ -277,7 +277,6 @@ namespace GIDE
         {
             try
             {
-                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
 
                 // Detect hardware to pick best build
                 var hw = HardwareDetector.GetHardwareInfo();
@@ -390,7 +389,6 @@ namespace GIDE
 
             try
             {
-                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
 
                 string zipPath = Path.Combine(_binDir, "llama.zip");
 

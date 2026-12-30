@@ -406,7 +406,7 @@ namespace GIDE
             ToolStripMenuItem helpMenu = new ToolStripMenuItem("Help");
             helpMenu.DropDownItems.Add("About GIDE", null, (s, e) =>
             {
-                MessageBox.Show("GIDE 1.1.4 - Local AI Workspace\n\n" +
+                MessageBox.Show("GIDE 1.1.5 - Local AI Workspace\n\n" +
                     "100% Free - No API Keys - Local Processing\n\n" +
                     "Uses Qwen3 models via llama.cpp",
                     "About GIDE", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -655,8 +655,6 @@ namespace GIDE
             {
                 try
                 {
-                    // Ensure TLS 1.2 is enabled for this thread
-                    System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
 
                     string modelsDir = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),

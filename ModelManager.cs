@@ -92,8 +92,6 @@ namespace GIDE
 
             try
             {
-                // Enable TLS 1.2
-                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
 
                 using (var client = new WebClient())
                 {

@@ -295,8 +295,6 @@ namespace GIDE
         {
             try
             {
-                // Ensure TLS 1.2 is enabled for this thread
-                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
 
                 SetStatus("Preparing download...");
 

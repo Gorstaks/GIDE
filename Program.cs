@@ -3,8 +3,9 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyProduct("GIDE")]
-[assembly: System.Reflection.AssemblyVersion("1.1.4.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.5.0")]
 
 namespace GIDE
 {
@@ -15,8 +16,6 @@ namespace GIDE
         [STAThread]
         static void Main(string[] args)
         {
-            // Force TLS 1.2 for HTTPS requests (required for modern servers)
-            System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
 
             // Check for console mode flag
             if (args.Length > 0 && (args[0] == "--console" || args[0] == "/console"))

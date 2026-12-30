@@ -8,7 +8,7 @@ echo ================================================
 echo.
 
 set CSC="C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-set VERSION=1.1.4
+set VERSION=1.1.5
 set OUTPUT=dist\GIDE.exe
 
 if not exist %CSC% (

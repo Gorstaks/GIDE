@@ -155,7 +155,6 @@ namespace GIDE
                     Directory.CreateDirectory(tempDir);
 
                 // Download the redistributable
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
                 using (var client = new WebClient())
                 {
