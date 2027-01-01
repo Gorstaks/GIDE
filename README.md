@@ -97,7 +97,7 @@ For manual verification, download a model, request an insertion with Ctrl+Alt+Sp
 ## Installation
 
 ### Option A - Installer (recommended)
-Download `GIDE-Setup-1.0.0.exe` from the [releases page](https://github.com/Gorstaks/GIDE/releases) and run it.
+Download the latest `GIDE-Setup-*.exe` from the [releases page](https://github.com/Gorstaks/GIDE/releases) and run it.
 
 The installer:
 - Installs GIDE to `Program Files\GIDE`
@@ -107,17 +107,27 @@ The installer:
 
 ### Option B - Package manager
 
-Install with Scoop instead of running the installer.
+Choose one installation method in PowerShell. Add the Gorstaks bucket once per Windows account, then run the install command.
+
+**WinGet**
 
 ```powershell
-# Scoop
+winget install --id Gorstaks.GIDE --exact --source winget
+```
+
+**Scoop**
+
+```powershell
 scoop bucket add gorstaks https://github.com/Gorstaks/scoop-bucket
 scoop install gorstaks/gide
 ```
 
-Scoop unpacks the program without running setup, so the folder right-click entry is not added.
+Use the same manager for updates.
 
-Update with `scoop update gorstaks/gide`.
+- `winget upgrade --id Gorstaks.GIDE --exact --source winget`
+- `scoop update gorstaks/gide`
+
+Scoop unpacks the program without running setup, so the folder right-click entry is not added.
 
 ### Option C - Build from source
 ```
